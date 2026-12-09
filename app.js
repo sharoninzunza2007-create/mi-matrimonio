@@ -38,6 +38,9 @@ const party=i=>1+(+i.acomp||0);
 const kidsOf=i=>i.menu==='Infantil'?party(i):Math.min(+i.ninos||0,party(i));
 function menuSplit(i){const k=kidsOf(i),o={Infantil:k};if(i.menu!=='Infantil')o[i.menu]=party(i)-k;return o}
 const menuN=(m,rs)=>S.inv.filter(i=>rs.includes(i.rsvp||'pen')).reduce((a,i)=>a+(menuSplit(i)[m]||0),0);
+const ages=i=>{if(i.ed){const e={a:+i.ed.a||0,j:+i.ed.j||0,t:+i.ed.t||0,n:+i.ed.n||0},d=party(i)-(e.a+e.j+e.t+e.n);if(d>0)e.a+=d;return e}const n=kidsOf(i);return{a:party(i)-n,j:0,t:0,n}};
+const AGEL=[['a','adulto','adultos'],['j','joven','jóvenes'],['t','adolescente','adolescentes'],['n','niño','niños']];
+const ageText=i=>{const e=ages(i);return AGEL.filter(([k])=>e[k]>0).map(([k,s1,pl])=>e[k]+' '+(e[k]>1?pl:s1)).join(' · ')};
 const tot=()=>S.gas.reduce((a,g)=>a+(+g.monto||0),0);
 const pag=()=>S.gas.reduce((a,g)=>a+(+g.pagado||0),0);
 const asis=()=>S.inv.filter(i=>i.rsvp==='si').reduce((a,i)=>a+party(i),0);
@@ -102,8 +105,11 @@ function parseRow(r,map,sg,head){const g=k=>map[k]!==undefined?clean(r[map[k]]):
  name=clean(name);if(!name||!/\p{L}/u.test(name))return null;
  let a0=0;const m=name.match(/\(?\+\s*(\d+)\)?\s*$/);if(m){a0=+m[1];name=clean(name.replace(m[0],''))}
  const a1=map.acomp!==undefined?numAcomp(r[map.acomp],false):0,a2=map.total!==undefined?numAcomp(r[map.total],true):0;
- let a3=0,kids=0;if(map.ages){kids=map.ages.filter(j=>/nin|bebe|menor/.test(nrm((head&&head[j])||''))).reduce((t,j)=>t+(parseInt(r[j],10)||0),0);const sum=map.ages.reduce((t,j)=>t+(parseInt(r[j],10)||0),0);if(sum>0){a3=sum-1;const br=map.ages.map(j=>[parseInt(r[j],10)||0,(head&&head[j])||'']).filter(x=>x[0]>0).map(([n,h])=>h.toLowerCase()+': '+n).join(', ');if(sum>1&&br)note.push('incluye '+br)}}
+ const ed={a:0,j:0,t:0,n:0};
+ if(map.ages)map.ages.forEach(j=>{const v=parseInt(r[j],10)||0,h=nrm((head&&head[j])||'');if(!v)return;if(/nin|bebe|menor/.test(h))ed.n+=v;else if(/joven/.test(h))ed.j+=v;else if(/adolesc/.test(h))ed.t+=v;else ed.a+=v});
+ const sum0=ed.a+ed.j+ed.t+ed.n,a3=sum0>0?sum0-1:0;
  const acomp=Math.max(a0,a1,a2,a3);if(acomp>6)note.push('revisa la cantidad de acompañantes');
+ if(sum0<acomp+1)ed.a+=acomp+1-sum0;
  let grp=g('grupo');if(!grp&&sg)grp=sg;
  if(!grp){let sn='';if(ap)sn=tcase(ap).split(' ')[0];else{const t=name.split(' ');if(t.length>=2)sn=t.length===2?t[1]:t[t.length-2]}
   if(sn){grp='Familia '+sn;note.push('familia inferida del apellido')}}
@@ -111,7 +117,7 @@ function parseRow(r,map,sg,head){const g=k=>map[k]!==undefined?clean(r[map[k]]):
  const rs=map.rsvp!==undefined?parseRsvp(r[map.rsvp]):{v:'pen'};if(rs.unk)note.push('confirmación no reconocida: “'+rs.unk+'”');
  const mn=map.menu!==undefined?parseMenu(r[map.menu]):{v:'Normal'};if(mn.unk)note.push('menú no reconocido: “'+mn.unk+'”');
  const skip=/^(extras?|garzon|garzones|cocinero|cocineros|personal|staff|total)\b/.test(nrm(name));if(skip)note.push('parece personal de apoyo, no invitado');
- return{n:name,tel:g('tel'),acomp,ninos:Math.min(kids,acomp+1),g:grp,rsvp:rs.v,menu:mn.v,note:note.join(' · '),dup:'',inc:true,skip}}
+ return{n:name,tel:g('tel'),acomp,ninos:ed.n,ed,g:grp,rsvp:rs.v,menu:mn.v,note:note.join(' · '),dup:'',inc:true,skip}}
 function flagRows(){IMP.rows.forEach((r,k)=>{r.dup='';const ex=S.inv.find(i=>sameP(i.n,r.n));if(ex){r.dup='Ya está en la lista: '+ex.n;return}
  const p=IMP.rows.findIndex((o,j)=>j<k&&sameP(o.n,r.n));if(p>=0)r.dup='Repetido en el archivo: '+IMP.rows[p].n})}
 async function startImport(f){toast('Leyendo archivo…');const X=await lib('xlsx');const wb=X.read(await f.arrayBuffer(),{type:'array'});
@@ -132,8 +138,8 @@ function renderImport(){if(!IMP)return;const R=IMP.rows,dups=R.filter(r=>r.dup).
  modal(`<h2>Revisar importación</h2><p class="mut" style="margin:0 0 10px">${esc(IMP.file)} · ${R.length} filas leídas · ${dups} posibles duplicados · <b id="impCnt">0</b> se importarán</p>
   <div class="chips">${det}</div>
   <div class="row"><button class="btn ghost" id="impAll">Marcar todos</button><button class="btn ghost" id="impNoDup">Desmarcar duplicados</button></div>
-  <div style="overflow:auto"><table class="imp"><thead><tr><th></th><th>Nombre</th><th>Acomp.</th><th>Niños</th><th>Familia / grupo</th><th>Confirmación</th><th>Menú</th><th>Aviso</th></tr></thead><tbody>${R.map((r,i)=>`<tr class="${r.dup?'dup':''}"><td><input type="checkbox" data-ii="${i}" ${r.inc?'checked':''}></td>
-   <td><input data-if="n" data-i="${i}" value="${esc(r.n)}"></td><td><input type="number" min="0" data-if="acomp" data-i="${i}" value="${r.acomp}" style="width:70px"></td><td><input type="number" min="0" data-if="ninos" data-i="${i}" value="${r.ninos||0}" style="width:64px"></td>
+  <div style="overflow:auto"><table class="imp"><thead><tr><th></th><th>Nombre</th><th>Adultos</th><th>Jóvenes</th><th>Adolesc.</th><th>Niños</th><th>Familia / grupo</th><th>Confirmación</th><th>Menú</th><th>Aviso</th></tr></thead><tbody>${R.map((r,i)=>`<tr class="${r.dup?'dup':''}"><td><input type="checkbox" data-ii="${i}" ${r.inc?'checked':''}></td>
+   <td><input data-if="n" data-i="${i}" value="${esc(r.n)}"></td>${['a','j','t','n'].map(k=>`<td><input type="number" min="0" data-if="ed_${k}" data-i="${i}" value="${r.ed[k]}" style="width:62px"></td>`).join('')}
    <td><input list="dlg" data-if="g" data-i="${i}" value="${esc(r.g)}"></td><td><select data-if="rsvp" data-i="${i}">${rs(r.rsvp)}</select></td>
    <td><select data-if="menu" data-i="${i}">${MENUS.map(m=>`<option ${r.menu===m?'selected':''}>${m}</option>`).join('')}</select></td>
    <td class="mut">${r.dup?`<span class="late">${esc(r.dup)}</span> `:''}${esc(r.note)}</td></tr>`).join('')}</tbody></table></div>
@@ -141,26 +147,26 @@ function renderImport(){if(!IMP)return;const R=IMP.rows,dups=R.filter(r=>r.dup).
   <div class="row" style="margin:14px 0 0;justify-content:flex-end"><button class="btn ghost" id="impX">Cancelar</button><button class="btn" id="impOK">Importar</button></div>`);
  const M=$('#mod');
  M.querySelectorAll('[data-ii]').forEach(c=>c.onchange=()=>{IMP.rows[c.dataset.ii].inc=c.checked;updImp()});
- M.querySelectorAll('[data-if]').forEach(e=>e.onchange=()=>{const r=IMP.rows[e.dataset.i],f=e.dataset.if;r[f]=(f==='acomp'||f==='ninos')?Math.max(0,+e.value||0):e.value;
+ M.querySelectorAll('[data-if]').forEach(e=>e.onchange=()=>{const r=IMP.rows[e.dataset.i],f=e.dataset.if;if(f.startsWith('ed_')){r.ed[f.slice(3)]=Math.max(0,+e.value||0);const sm=r.ed.a+r.ed.j+r.ed.t+r.ed.n;r.acomp=Math.max(0,sm-1);r.ninos=r.ed.n}else r[f]=e.value;
   if(f==='n'){const was=!!r.dup,top=$('.mbox').scrollTop;flagRows();if(r.dup)r.inc=false;else if(was)r.inc=true;renderImport();$('.mbox').scrollTop=top}});
  $('#impAll').onclick=()=>{R.forEach(r=>r.inc=true);const top=$('.mbox').scrollTop;renderImport();$('.mbox').scrollTop=top};
  $('#impNoDup').onclick=()=>{R.forEach(r=>{if(r.dup)r.inc=false});const top=$('.mbox').scrollTop;renderImport();$('.mbox').scrollTop=top};
  $('#impX').onclick=closeModal;
- $('#impOK').onclick=()=>{const add=R.filter(r=>r.inc&&clean(r.n));add.forEach(r=>S.inv.push({id:uid(),n:clean(r.n),acomp:+r.acomp||0,ninos:Math.min(+r.ninos||0,(+r.acomp||0)+1),g:clean(r.g)||'Sin grupo',menu:r.menu,mesa:'',rsvp:r.rsvp,tel:r.tel||''}));closeModal();TAB='invitados';commit();toast(add.length+' invitados importados')};
+ $('#impOK').onclick=()=>{const add=R.filter(r=>r.inc&&clean(r.n));add.forEach(r=>S.inv.push({id:uid(),n:clean(r.n),...(()=>{const e={...r.ed};if(e.a+e.j+e.t+e.n<1)e.a=1;return{acomp:e.a+e.j+e.t+e.n-1,ninos:e.n,ed:e}})(),g:clean(r.g)||'Sin grupo',menu:r.menu,mesa:'',rsvp:r.rsvp,tel:r.tel||''}));closeModal();TAB='invitados';commit();toast(add.length+' invitados importados')};
  updImp()}
-function editGuest(id){const i=S.inv.find(x=>x.id==id);if(!i)return;
+function editGuest(id){const i=S.inv.find(x=>x.id==id);if(!i)return;const E=ages(i);
  modal(`<h2>Editar invitado</h2><div class="row"><input id="eN" value="${esc(i.n)}" placeholder="Nombre"><input id="eT" type="tel" value="${esc(i.tel||'')}" placeholder="WhatsApp (ej: 9 1234 5678)"></div>
-  <div class="row"><label>Acompañantes<input id="eA" type="number" min="0" value="${i.acomp||0}"></label><label>Niños incluidos (menú infantil)<input id="eK" type="number" min="0" value="${i.ninos||0}"></label></div>
+  <div class="row"><label>Adultos<input id="eAa" type="number" min="0" value="${E.a}"></label><label>Jóvenes<input id="eAj" type="number" min="0" value="${E.j}"></label><label>Adolescentes<input id="eAt" type="number" min="0" value="${E.t}"></label><label>Niños (menú infantil)<input id="eAn" type="number" min="0" value="${E.n}"></label></div>
   <div class="row"><input id="eG" list="dlg" value="${esc(i.g)}" placeholder="Familia / grupo"></div>
   <div class="row"><select id="eU">${MENUS.map(m=>`<option ${i.menu===m?'selected':''}>${m}</option>`).join('')}</select><select id="eR"><option value="pen" ${(i.rsvp||'pen')==='pen'?'selected':''}>Pendiente</option><option value="si" ${i.rsvp==='si'?'selected':''}>Confirmó</option><option value="no" ${i.rsvp==='no'?'selected':''}>No asiste</option></select></div>
   <datalist id="dlg">${grupos().map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
   <div class="row" style="justify-content:flex-end;margin:0"><button class="btn ghost" id="eX">Cancelar</button><button class="btn" id="eOK">Guardar</button></div>`);
  $('#eX').onclick=closeModal;
- $('#eOK').onclick=()=>{const n=clean($('#eN').value);if(!n)return;i.n=n;i.tel=clean($('#eT').value);i.acomp=Math.max(0,+$('#eA').value||0);i.ninos=Math.min(Math.max(0,+$('#eK').value||0),i.acomp+1);i.g=clean($('#eG').value)||'Sin grupo';i.menu=$('#eU').value;i.rsvp=$('#eR').value;closeModal();commit()}}
+ $('#eOK').onclick=()=>{const n=clean($('#eN').value);if(!n)return;i.n=n;i.tel=clean($('#eT').value);const ed={a:Math.max(0,+$('#eAa').value||0),j:Math.max(0,+$('#eAj').value||0),t:Math.max(0,+$('#eAt').value||0),n:Math.max(0,+$('#eAn').value||0)};if(ed.a+ed.j+ed.t+ed.n<1)ed.a=1;i.ed=ed;i.acomp=ed.a+ed.j+ed.t+ed.n-1;i.ninos=ed.n;i.g=clean($('#eG').value)||'Sin grupo';i.menu=$('#eU').value;i.rsvp=$('#eR').value;closeModal();commit()}}
 
 /* ---- exportación ---- */
 function DATASETS(){
- const inv=S.inv.map(i=>[i.n,+i.acomp||0,party(i),kidsOf(i),i.g,ST[i.rsvp||'pen'],i.menu,i.mesa||'',i.tel||'']);
+ const inv=S.inv.map(i=>{const e=ages(i);return[i.n,+i.acomp||0,party(i),e.a,e.j,e.t,e.n,i.g,ST[i.rsvp||'pen'],i.menu,i.mesa||'',i.tel||'']});
  const mesas=S.mesas.map(m=>{const o=ocup(m.n);return[m.n,m.cap,o,m.cap-o,S.inv.filter(i=>i.mesa===m.n&&i.rsvp!=='no').map(i=>i.n+(i.acomp>0?' +'+i.acomp:'')).join(', ')]});
  const menus=MENUS.map(m=>[m,menuN(m,['si']),menuN(m,['pen']),menuN(m,['si','pen'])]);
  const pres=S.gas.map(g=>[g.d,g.c,+g.monto||0,+g.pagado||0,(+g.monto||0)-(+g.pagado||0)]);
@@ -168,7 +174,7 @@ function DATASETS(){
  const prov=S.prov.map(p=>[p.n,p.r,p.c,+p.k||0,p.est]);
  const chk=[...S.chk].sort((a,b)=>b.m-a.m).map(c=>[c.t,fmt(chkDate(c))||c.m+' meses antes',c.done?'Lista':'Pendiente']);
  const crono=cronoSort().map(r=>[r.h,r.t,r.r||'']);
- return{invitados:{name:'Invitados',head:['Nombre','Acompañantes','Total personas','Niños','Familia / grupo','Confirmación','Menú','Mesa','Teléfono'],rows:inv,w:[3,1.5,1.5,1,2.4,2,1.8,1.4,2]},
+ return{invitados:{name:'Invitados',head:['Nombre','Acompañantes','Total personas','Adultos','Jóvenes','Adolescentes','Niños','Familia / grupo','Confirmación','Menú','Mesa','Teléfono'],rows:inv,w:[3,1.4,1.2,1,1,1.3,1,2.4,2,1.8,1.4,2]},
   mesas:{name:'Mesas',head:['Mesa','Capacidad','Ocupadas','Libres','Invitados'],rows:mesas,w:[1.6,1.1,1.1,1,6]},
   menus:{name:'Menús',head:['Menú','Confirmados','Pendientes','Total (sin los que no asisten)'],rows:menus,w:[2,1.5,1.5,2.5]},
   presupuesto:{name:'Presupuesto',head:['Concepto','Categoría','Monto','Pagado','Por pagar'],rows:pres,w:[3,2.2,1.6,1.6,1.6]},
@@ -199,8 +205,8 @@ async function exportCsv(){const d=DATASETS().invitados;if(!d.rows.length){toast
  const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return /[";\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  await saveFile('invitados.csv','\ufeff'+[d.head,...d.rows].map(r=>r.map(q).join(';')).join('\r\n'))}
 async function templateXlsx(){const X=await lib('xlsx');
- const ws=X.utils.aoa_to_sheet([['Nombre','Apellido','Acompañantes','Familia / Grupo','Confirmación','Menú','Teléfono'],['Ana','Pérez Soto',1,'Familia novia','Sí','Normal'],['Luis','Rojas',0,'Amigos','Pendiente','Vegetariano'],['Carla','Muñoz',2,'Iglesia','No','Normal']]);
- ws['!cols']=[{wch:16},{wch:18},{wch:14},{wch:18},{wch:14},{wch:14}];const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Invitados');
+ const ws=X.utils.aoa_to_sheet([['Nombre','Adultos','Jóvenes','Adolescentes','Niños','Familia / Grupo','Confirmación','Menú','Teléfono'],['Ana Pérez',2,'','',1,'Familia Pérez Soto','Sí','Normal',''],['Luis Rojas',1,'','','','Luis Rojas','Pendiente','Vegetariano',''],['Carla Muñoz',2,1,2,'','Familia Muñoz','No','Normal','']]);
+ ws['!cols']=[{wch:18},{wch:9},{wch:9},{wch:13},{wch:8},{wch:22},{wch:14},{wch:14},{wch:14}];const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Invitados');
  await saveFile('plantilla-invitados.xlsx',X.write(wb,{type:'array',bookType:'xlsx'}))}
 const fail=e=>toast('Error: '+((e&&e.message)||'no se pudo completar'));
 
@@ -246,8 +252,10 @@ invitados(){
   const chip=(a,v,t)=>`<button class="chip ${(a==='g'?FG:FA)===v?'on':''}" data-f${a}="${esc(v)}">${esc(t)}</button>`;
   return `<div class="card"><h2>Invitados</h2>
    <div class="kpis"><div class="kpi si"><b>${c.si}</b><span>Confirmados</span></div><div class="kpi pen"><b>${c.pen}</b><span>Pendientes</span></div><div class="kpi no"><b>${c.no}</b><span>No asisten</span></div><div class="kpi"><b>${c.si+c.pen+c.no}</b><span>Total invitados</span></div></div>
+   <h3 style="margin:6px 0 8px">Por edades <span class="mut" style="font-size:14px;font-family:Inter,sans-serif">· sin contar a quienes no asisten</span></h3>
+   <div class="kpis">${AGEL.map(([k,s1,pl])=>`<div class="kpi"><b>${S.inv.filter(i=>i.rsvp!=='no').reduce((a,i)=>a+ages(i)[k],0)}</b><span>${pl[0].toUpperCase()+pl.slice(1)}</span></div>`).join('')}</div>
    <h3 style="margin:6px 0 8px">Menús <span class="mut" style="font-size:14px;font-family:Inter,sans-serif">· incluye acompañantes</span></h3>
-   <div class="menus">${mc.map(([m,n,t])=>`<div class="mtile ${t?'':'zero'}"><span class="ico">${MICON[m]}</span><div class="grow"><b>${n}</b><small>${m}</small><small class="mut" style="display:block">${t} previstos (con pendientes)</small><div class="bar"><i style="width:${n/mt*100}%"></i></div></div></div>`).join('')}</div></div>
+   <div class="menus">${mc.map(([m,n,t])=>`<div class="mtile ${t?'':'zero'}"><span class="ico">${MICON[m]}</span><div class="grow"><b>${n}</b><small>${m}</small><small class="mut" style="display:block">${t} previstos (con pendientes)</small><div class="bar"><i style="width:${n/mt*100}%"></i></div></div></div>`).join('')}</div><p class="mut" style="font-size:13px;margin:12px 0 0">Los niños van al menú Infantil. Jóvenes, adolescentes y adultos van al menú del invitado (Normal por defecto).</p></div>
   <div class="card"><div class="row"><button class="btn" id="iImp">Importar desde Excel</button><button class="btn ghost" id="iTpl">Descargar plantilla</button><button class="btn ghost" id="iExp">Exportar a Excel</button><button class="btn ghost" id="iCsv">Exportar CSV</button>${S.inv.length?'<button class="btn ghost" id="iClr">Vaciar lista</button>':''}<button class="btn ghost" id="iMsg">Mensaje de WhatsApp</button><input type="file" id="iFile" accept=".xlsx,.xls,.csv" hidden></div>
    <div class="row"><input id="iN" placeholder="Nombre"><input id="iA" type="number" min="0" placeholder="Acompañantes" style="max-width:130px">
    <input id="iG" list="dlg0" placeholder="Familia / grupo" value="Amigos"><datalist id="dlg0">${grupos().map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
@@ -257,7 +265,7 @@ invitados(){
    <div class="chips">${chip('a','todos','Todos')}${chip('a','si','Confirmaron')}${chip('a','pen','Pendientes')}${chip('a','no','No asisten')}</div>
    ${(()=>{const gl=grupos().filter(g=>S.inv.some(i=>i.g===g));return gl.length>8?`<div class="row"><select id="fgSel"><option value="todos">Todas las familias (${gl.length})</option>${gl.sort((a,b)=>a.localeCompare(b,'es')).map(g=>`<option value="${esc(g)}" ${FG===g?'selected':''}>${esc(g)}</option>`).join('')}</select></div>`:`<div class="chips">${chip('g','todos','Todas las familias')}${gl.map(g=>chip('g',g,g)).join('')}</div>`})()}
    <p class="mut" style="font-size:13px;margin:0 0 4px">Mostrando ${L.length} de ${S.inv.length}</p>
-   <div class="glist">${L.map(i=>{const st=i.rsvp||'pen';return `<div class="g ${st}"><div class="av">${esc(ini(i.n))}</div><div class="grow"><b>${esc(i.n)}</b>${i.acomp>0?` <span class="mut">+${i.acomp}</span>`:''}<small>${esc(i.g)} · ${MICON[i.menu]||''} ${esc(i.menu)}${i.ninos>0&&i.menu!=='Infantil'?' · '+i.ninos+(i.ninos>1?' niños':' niño'):''}${i.mesa?' · '+esc(i.mesa):''}</small></div>
+   <div class="glist">${L.map(i=>{const st=i.rsvp||'pen';return `<div class="g ${st}"><div class="av">${esc(ini(i.n))}</div><div class="grow"><b>${esc(i.n)}</b>${i.acomp>0?` <span class="mut">+${i.acomp}</span>`:''}<small>${esc(i.g)} · ${MICON[i.menu]||''} ${esc(i.menu)}${i.mesa?' · '+esc(i.mesa):''}</small>${party(i)>1?`<small>${ageText(i)}</small>`:''}</div>
     <span class="st ${st}"><i></i>${ST[st]}</span>
     <select data-rs="${i.id}"><option value="pen" ${st==='pen'?'selected':''}>Pendiente</option><option value="si" ${st==='si'?'selected':''}>Confirmó</option><option value="no" ${st==='no'?'selected':''}>No asiste</option></select>
     ${st==='pen'?`<button class="btn ghost sm" data-wa="${i.id}">Recordar</button>`:''}
