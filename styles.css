@@ -101,7 +101,7 @@ table.imp td{padding:4px;border-bottom:1px solid var(--line);vertical-align:midd
 table.imp input:not([type=checkbox]),table.imp select{width:100%;padding:6px 8px;border-radius:8px}
 table.imp tr.dup td{background:rgba(229,145,138,.07)}
 .btn:disabled{opacity:.4;cursor:default}
-input[type=search]{-webkit-appearance:none}
+input[type=search]{-webkit-appearance:none;appearance:none}
 ::selection{background:rgba(217,170,180,.35)}
 
 nav{justify-content:safe center;padding:10px 14px}
