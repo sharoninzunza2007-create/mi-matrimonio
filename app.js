@@ -62,7 +62,7 @@ const HSYN={
  apellido:['apellido','apellidos','last name','surname'],
  total:['total','personas','pax','cupos','cantidad','n personas','numero de personas','total personas'],
  acomp:['acompanantes','acompanante','acompanado','acomp','extras','plus one','mas uno','+1','invitados extra'],
- grupo:['familia','grupo','lado','categoria','relacion','vinculo','pertenece'],
+ grupo:['familia','grupo','lado','categoria','relacion','vinculo','pertenece','nombre partes','nombre de partes','nombre parte','partes','parte','tarjeta','nombre invitacion'],
  rsvp:['confirmacion','confirmado','confirmo','confirmaron','confirma','asistencia','asiste','rsvp','estado','respuesta'],
  menu:['menu','tipo de menu','dieta','alimentacion','comida','restriccion alimentaria','restriccion'],
  nombre:['nombre','nombres','name','first name','primer nombre'],
@@ -72,6 +72,8 @@ function mapHeader(row){const map={},used=new Set(),h=row.map(nrm);
  for(const pass of[0,1])for(const f of ORDER){if(map[f]!==undefined)continue;
   const j=h.findIndex((x,idx)=>x&&!used.has(idx)&&HSYN[f].some(s=>pass?(s.length>3&&x.includes(s)):x===s));
   if(j>=0){map[f]=j;used.add(j)}}
+ const AGE=['adultos','adulto','ninos','nino','ninas','jovenes','joven','adolescentes','adolescente','bebes','bebe','menores'];
+ const ages=[];h.forEach((x,idx)=>{if(!used.has(idx)&&AGE.includes(x))ages.push(idx)});if(ages.length)map.ages=ages;
  return map}
 function numAcomp(v,total){const t=nrm(v);if(t==='')return 0;const n=parseInt(String(v).replace(/[^0-9]/g,''),10);
  if(/^(si|s|x|yes|\+1|mas uno)$/.test(t))return total?0:1;
@@ -92,35 +94,37 @@ function parseMenu(v){const t=nrm(v);if(!t)return{v:'Normal'};
  return{v:'Normal',unk:clean(v)}}
 const toks=n=>nrm(n).split(' ').filter(Boolean);
 function sameP(a,b){const A=toks(a),B=toks(b);if(!A.length||!B.length)return false;if([...A].sort().join(' ')===[...B].sort().join(' '))return true;return A.length>=2&&B.length>=2&&A[0]===B[0]&&A[A.length-1]===B[B.length-1]}
-function parseRow(r,map,sg){const g=k=>map[k]!==undefined?clean(r[map[k]]):'';const note=[];
+function parseRow(r,map,sg,head){const g=k=>map[k]!==undefined?clean(r[map[k]]):'';const note=[];
  const ap=g('apellido');let name=map.completo!==undefined?tcase(g('completo')):[tcase(g('nombre')),tcase(ap)].filter(Boolean).join(' ');
- name=clean(name);if(!name)return null;
+ name=clean(name);if(!name||!/\p{L}/u.test(name))return null;
  let a0=0;const m=name.match(/\(?\+\s*(\d+)\)?\s*$/);if(m){a0=+m[1];name=clean(name.replace(m[0],''))}
  const a1=map.acomp!==undefined?numAcomp(r[map.acomp],false):0,a2=map.total!==undefined?numAcomp(r[map.total],true):0;
- const acomp=Math.max(a0,a1,a2);if(acomp>6)note.push('revisa la cantidad de acompañantes');
+ let a3=0;if(map.ages){const sum=map.ages.reduce((t,j)=>t+(parseInt(r[j],10)||0),0);if(sum>0){a3=sum-1;const br=map.ages.map(j=>[parseInt(r[j],10)||0,(head&&head[j])||'']).filter(x=>x[0]>0).map(([n,h])=>h.toLowerCase()+': '+n).join(', ');if(sum>1&&br)note.push('incluye '+br)}}
+ const acomp=Math.max(a0,a1,a2,a3);if(acomp>6)note.push('revisa la cantidad de acompañantes');
  let grp=g('grupo');if(!grp&&sg)grp=sg;
  if(!grp){let sn='';if(ap)sn=tcase(ap).split(' ')[0];else{const t=name.split(' ');if(t.length>=2)sn=t.length===2?t[1]:t[t.length-2]}
   if(sn){grp='Familia '+sn;note.push('familia inferida del apellido')}}
  if(!grp)grp='Sin grupo';else{const ex=grupos().find(x=>nrm(x)===nrm(grp));grp=ex||tcase(grp)}
  const rs=map.rsvp!==undefined?parseRsvp(r[map.rsvp]):{v:'pen'};if(rs.unk)note.push('confirmación no reconocida: “'+rs.unk+'”');
  const mn=map.menu!==undefined?parseMenu(r[map.menu]):{v:'Normal'};if(mn.unk)note.push('menú no reconocido: “'+mn.unk+'”');
- return{n:name,tel:g('tel'),acomp,g:grp,rsvp:rs.v,menu:mn.v,note:note.join(' · '),dup:'',inc:true}}
+ const skip=/^(extras?|garzon|garzones|cocinero|cocineros|personal|staff|total)\b/.test(nrm(name));if(skip)note.push('parece personal de apoyo, no invitado');
+ return{n:name,tel:g('tel'),acomp,g:grp,rsvp:rs.v,menu:mn.v,note:note.join(' · '),dup:'',inc:true,skip}}
 function flagRows(){IMP.rows.forEach((r,k)=>{r.dup='';const ex=S.inv.find(i=>sameP(i.n,r.n));if(ex){r.dup='Ya está en la lista: '+ex.n;return}
  const p=IMP.rows.findIndex((o,j)=>j<k&&sameP(o.n,r.n));if(p>=0)r.dup='Repetido en el archivo: '+IMP.rows[p].n})}
 async function startImport(f){toast('Leyendo archivo…');const X=await lib('xlsx');const wb=X.read(await f.arrayBuffer(),{type:'array'});
  const all=[];let fm=null,fh=[];const multi=wb.SheetNames.length>1;
  wb.SheetNames.forEach(sn=>{const rows=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false}).filter(r=>r.some(c=>clean(c)!==''));if(!rows.length)return;
-  let hi=-1,map={};for(let r=0;r<Math.min(6,rows.length);r++){const m=mapHeader(rows[r]);if(m.completo!==undefined||m.nombre!==undefined){hi=r;map=m;break}}
+  let hi=-1,map={},best=0;for(let r=0;r<Math.min(10,rows.length);r++){const m=mapHeader(rows[r]);if(m.completo===undefined&&m.nombre===undefined)continue;const sc=Object.keys(m).length;if(sc>best){best=sc;hi=r;map=m}}
   if(hi<0){if(multi)return;map={completo:0}}
   if(!fm){fm=map;fh=hi>=0?rows[hi].map(clean):[]}
   const sg=multi&&!/^(hoja|sheet)\s*\d*$/i.test(sn)?sn:'';
-  rows.slice(hi+1).forEach(r=>{const p=parseRow(r,map,sg);if(p)all.push(p)})});
+  const hd=hi>=0?rows[hi].map(clean):[];rows.slice(hi+1).forEach(r=>{const p=parseRow(r,map,sg,hd);if(p)all.push(p)})});
  if(!all.length){toast('No encontré invitados en el archivo');return}
- IMP={file:f.name,map:fm,head:fh,rows:all};flagRows();IMP.rows.forEach(r=>{r.inc=!r.dup});renderImport()}
-const MAPN={completo:'Nombre completo',nombre:'Nombre',apellido:'Apellido',total:'Total personas',acomp:'Acompañantes',grupo:'Familia/grupo',rsvp:'Confirmación',menu:'Menú',tel:'Teléfono'};
+ IMP={file:f.name,map:fm,head:fh,rows:all};flagRows();IMP.rows.forEach(r=>{r.inc=!r.dup&&!r.skip});renderImport()}
+const MAPN={ages:'Personas por edad',completo:'Nombre completo',nombre:'Nombre',apellido:'Apellido',total:'Total personas',acomp:'Acompañantes',grupo:'Familia/grupo',rsvp:'Confirmación',menu:'Menú',tel:'Teléfono'};
 function updImp(){const n=IMP.rows.filter(r=>r.inc&&clean(r.n)).length;const a=$('#impCnt'),b=$('#impOK');if(a)a.textContent=n;if(b){b.textContent='Importar '+n+' invitados';b.disabled=!n}}
 function renderImport(){if(!IMP)return;const R=IMP.rows,dups=R.filter(r=>r.dup).length;
- const det=Object.entries(IMP.map).map(([k,j])=>`<span class="chip sm">${MAPN[k]} ← ${esc(IMP.head[j]||'columna '+(j+1))}</span>`).join('');
+ const det=Object.entries(IMP.map).map(([k,j])=>{const nm=Array.isArray(j)?j.map(x=>IMP.head[x]||'col '+(x+1)).join(' + '):(IMP.head[j]||'columna '+(j+1));return `<span class="chip sm">${MAPN[k]} ← ${esc(nm)}</span>`}).join('');
  const rs=v=>`<option value="pen" ${v==='pen'?'selected':''}>Pendiente</option><option value="si" ${v==='si'?'selected':''}>Confirmó</option><option value="no" ${v==='no'?'selected':''}>No asiste</option>`;
  modal(`<h2>Revisar importación</h2><p class="mut" style="margin:0 0 10px">${esc(IMP.file)} · ${R.length} filas leídas · ${dups} posibles duplicados · <b id="impCnt">0</b> se importarán</p>
   <div class="chips">${det}</div>
@@ -247,7 +251,7 @@ invitados(){
    <button class="btn" id="iAdd">Agregar</button></div>
    <div class="row"><input id="iQ" type="search" placeholder="Buscar por nombre o familia…" value="${esc(FQ)}"></div>
    <div class="chips">${chip('a','todos','Todos')}${chip('a','si','Confirmaron')}${chip('a','pen','Pendientes')}${chip('a','no','No asisten')}</div>
-   <div class="chips">${chip('g','todos','Todas las familias')}${grupos().filter(g=>S.inv.some(i=>i.g===g)).map(g=>chip('g',g,g)).join('')}</div>
+   ${(()=>{const gl=grupos().filter(g=>S.inv.some(i=>i.g===g));return gl.length>8?`<div class="row"><select id="fgSel"><option value="todos">Todas las familias (${gl.length})</option>${gl.sort((a,b)=>a.localeCompare(b,'es')).map(g=>`<option value="${esc(g)}" ${FG===g?'selected':''}>${esc(g)}</option>`).join('')}</select></div>`:`<div class="chips">${chip('g','todos','Todas las familias')}${gl.map(g=>chip('g',g,g)).join('')}</div>`})()}
    <p class="mut" style="font-size:13px;margin:0 0 4px">Mostrando ${L.length} de ${S.inv.length}</p>
    <div class="glist">${L.map(i=>{const st=i.rsvp||'pen';return `<div class="g ${st}"><div class="av">${esc(ini(i.n))}</div><div class="grow"><b>${esc(i.n)}</b>${i.acomp>0?` <span class="mut">+${i.acomp}</span>`:''}<small>${esc(i.g)} · ${MICON[i.menu]||''} ${esc(i.menu)}${i.mesa?' · '+esc(i.mesa):''}</small></div>
     <span class="st ${st}"><i></i>${ST[st]}</span>
@@ -345,6 +349,7 @@ function commit(){save();render()}
 function bind(){
   const on=(s,f)=>{const e=$(s);if(e)e.onclick=f};
   document.querySelectorAll('[data-fg]').forEach(b=>b.onclick=()=>{FG=b.dataset.fg;render()});
+  const fgs=$('#fgSel');if(fgs)fgs.onchange=()=>{FG=fgs.value;render()};
   document.querySelectorAll('[data-fa]').forEach(b=>b.onclick=()=>{FA=b.dataset.fa;render()});
   ['N:nombres','F:fecha','L:lugar','P:presupuesto'].forEach(x=>{const[i,k]=x.split(':'),e=$('#c'+i);if(e)e.onchange=()=>{S.cfg[k]=e.value;commit()}});
   on('#bCopy',async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);$('#bCopy').textContent='¡Copiado!'}catch(e){const a=$('#bTxt');a.style.display='block';a.value=t;a.select()}});
