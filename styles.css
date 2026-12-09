@@ -137,3 +137,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset
 #toast button{margin-left:12px;background:none;border:0;color:inherit;font:700 14px Inter,sans-serif;text-decoration:underline;cursor:pointer;pointer-events:auto}
 #toast{white-space:nowrap}
 @media(max-width:560px){#toast{white-space:normal;width:max-content}nav{justify-content:flex-start}}
+
+.carta{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));margin-bottom:16px}
+.carta>.card{margin:0;min-width:0}
+.list .tag{margin-right:6px}
