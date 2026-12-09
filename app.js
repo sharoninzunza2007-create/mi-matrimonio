@@ -15,6 +15,7 @@ function migrate(o){const b=blank();o=o||b;for(const k in b)if(o[k]===undefined)
 function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}return blank()}
 let docRef=null,syncT=null,lastJson='';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(window.cloud)window.cloud.save();
   if(docRef){clearTimeout(syncT);syncT=setTimeout(async()=>{const j=JSON.stringify(S);if(j===lastJson)return;lastJson=j;try{await docRef.set({json:j})}catch(e){setSync('Error al sincronizar')}},700)}}
 function setSync(t){$('#hSync').textContent=t}
 async function initDb(){
@@ -186,6 +187,9 @@ async function exportPdf(key){const D=DATASETS();if(key!=='todo'&&!D[key].rows.l
   out(d.head,true);d.rows.forEach(r=>out(r,false));
   if(!d.rows.length){doc.setFont('helvetica','italic');doc.setFontSize(9);doc.text('Sin datos',L,y+4);y+=6}y+=8});
  await saveFile((key==='todo'?'matrimonio':key)+'.pdf',doc.output('arraybuffer'))}
+async function exportCsv(){const d=DATASETS().invitados;if(!d.rows.length){toast('Todavía no hay invitados para exportar');return}
+ const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return /[";\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ await saveFile('invitados.csv','\ufeff'+[d.head,...d.rows].map(r=>r.map(q).join(';')).join('\r\n'))}
 async function templateXlsx(){const X=await lib('xlsx');
  const ws=X.utils.aoa_to_sheet([['Nombre','Apellido','Acompañantes','Familia / Grupo','Confirmación','Menú','Teléfono'],['Ana','Pérez Soto',1,'Familia novia','Sí','Normal'],['Luis','Rojas',0,'Amigos','Pendiente','Vegetariano'],['Carla','Muñoz',2,'Iglesia','No','Normal']]);
  ws['!cols']=[{wch:16},{wch:18},{wch:14},{wch:18},{wch:14},{wch:14}];const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Invitados');
@@ -230,18 +234,18 @@ invitados(){
   const c={si:0,no:0,pen:0};S.inv.forEach(i=>c[i.rsvp||'pen']+=party(i));
   const mc=MENUS.map(m=>{const f=r=>S.inv.filter(i=>i.menu===m&&(i.rsvp||'pen')===r).reduce((a,i)=>a+party(i),0);return[m,f('si'),f('si')+f('pen')]});
   const mt=Math.max(1,...mc.map(x=>x[1]));
-  const L=S.inv.filter(i=>(FG==='todos'||i.g===FG)&&(FA==='todos'||(i.rsvp||'pen')===FA)&&(!FQ||nrm(i.n).includes(nrm(FQ))));
+  const L=S.inv.filter(i=>(FG==='todos'||i.g===FG)&&(FA==='todos'||(i.rsvp||'pen')===FA)&&(!FQ||(nrm(i.n)+' '+nrm(i.g)).includes(nrm(FQ))));
   const chip=(a,v,t)=>`<button class="chip ${(a==='g'?FG:FA)===v?'on':''}" data-f${a}="${esc(v)}">${esc(t)}</button>`;
   return `<div class="card"><h2>Invitados</h2>
    <div class="kpis"><div class="kpi si"><b>${c.si}</b><span>Confirmados</span></div><div class="kpi pen"><b>${c.pen}</b><span>Pendientes</span></div><div class="kpi no"><b>${c.no}</b><span>No asisten</span></div><div class="kpi"><b>${c.si+c.pen+c.no}</b><span>Total invitados</span></div></div>
    <h3 style="margin:6px 0 8px">Menús <span class="mut" style="font-size:14px;font-family:Inter,sans-serif">· incluye acompañantes</span></h3>
    <div class="menus">${mc.map(([m,n,t])=>`<div class="mtile ${t?'':'zero'}"><span class="ico">${MICON[m]}</span><div class="grow"><b>${n}</b><small>${m}</small><small class="mut" style="display:block">${t} previstos (con pendientes)</small><div class="bar"><i style="width:${n/mt*100}%"></i></div></div></div>`).join('')}</div></div>
-  <div class="card"><div class="row"><button class="btn" id="iImp">Importar desde Excel</button><button class="btn ghost" id="iTpl">Descargar plantilla</button><button class="btn ghost" id="iExp">Exportar a Excel</button><button class="btn ghost" id="iMsg">Mensaje de WhatsApp</button><input type="file" id="iFile" accept=".xlsx,.xls,.csv" hidden></div>
+  <div class="card"><div class="row"><button class="btn" id="iImp">Importar desde Excel</button><button class="btn ghost" id="iTpl">Descargar plantilla</button><button class="btn ghost" id="iExp">Exportar a Excel</button><button class="btn ghost" id="iCsv">Exportar CSV</button><button class="btn ghost" id="iMsg">Mensaje de WhatsApp</button><input type="file" id="iFile" accept=".xlsx,.xls,.csv" hidden></div>
    <div class="row"><input id="iN" placeholder="Nombre"><input id="iA" type="number" min="0" placeholder="Acompañantes" style="max-width:130px">
    <input id="iG" list="dlg0" placeholder="Familia / grupo" value="Amigos"><datalist id="dlg0">${grupos().map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
    <select id="iU">${MENUS.map(m=>`<option>${m}</option>`).join('')}</select>
    <button class="btn" id="iAdd">Agregar</button></div>
-   <div class="row"><input id="iQ" type="search" placeholder="Buscar invitado…" value="${esc(FQ)}"></div>
+   <div class="row"><input id="iQ" type="search" placeholder="Buscar por nombre o familia…" value="${esc(FQ)}"></div>
    <div class="chips">${chip('a','todos','Todos')}${chip('a','si','Confirmaron')}${chip('a','pen','Pendientes')}${chip('a','no','No asisten')}</div>
    <div class="chips">${chip('g','todos','Todas las familias')}${grupos().filter(g=>S.inv.some(i=>i.g===g)).map(g=>chip('g',g,g)).join('')}</div>
    <p class="mut" style="font-size:13px;margin:0 0 4px">Mostrando ${L.length} de ${S.inv.length}</p>
@@ -354,7 +358,7 @@ function bind(){
   on('#rTpl',()=>{CRONO0.forEach(([h,t])=>S.crono.push({id:uid(),h,t,r:''}));commit()});
   on('#iImp',()=>$('#iFile').click());
   const fi=$('#iFile');if(fi)fi.onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await startImport(f)}catch(err){fail(err)}};
-  on('#iTpl',()=>templateXlsx().catch(fail));on('#iExp',()=>exportXlsx('invitados').catch(fail));
+  on('#iTpl',()=>templateXlsx().catch(fail));on('#iExp',()=>exportXlsx('invitados').catch(fail));on('#iCsv',()=>exportCsv().catch(fail));
   document.querySelectorAll('[data-xl]').forEach(b=>b.onclick=()=>exportXlsx(b.dataset.xl).catch(fail));
   document.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>exportPdf(b.dataset.pdf).catch(fail));
   document.querySelectorAll('[data-eg]').forEach(b=>b.onclick=()=>editGuest(b.dataset.eg));

@@ -27,5 +27,14 @@
 </nav></div>
 <main id="main"></main>
 <script src="app.js"></script>
+<script type="module">
+import {startCloud} from './firebase-sync.js';
+window.cloud = startCloud({
+  getState: () => S,
+  setState: o => { S = migrate(o); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} rerenderKeep(); },
+  onStatus: t => { const e = document.getElementById('hSync'); if (e) e.textContent = t; },
+  onSignOut: () => { try { localStorage.removeItem(KEY); } catch (e) {} S = blank(); render(); }
+});
+</script>
 </body>
 </html>
