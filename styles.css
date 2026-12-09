@@ -141,3 +141,5 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset
 .carta{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));margin-bottom:16px}
 .carta>.card{margin:0;min-width:0}
 .list .tag{margin-right:6px}
+.seats{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 280px;min-width:0}
+.seats label{flex:1 1 150px}

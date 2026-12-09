@@ -45,7 +45,18 @@ const ageText=i=>{const e=ages(i);return AGEL.filter(([k])=>e[k]>0).map(([k,s1,p
 const tot=()=>S.gas.reduce((a,g)=>a+(+g.monto||0),0);
 const pag=()=>S.gas.reduce((a,g)=>a+(+g.pagado||0),0);
 const asis=()=>S.inv.filter(i=>i.rsvp==='si').reduce((a,i)=>a+party(i),0);
-const ocup=n=>S.inv.filter(i=>i.mesa===n&&i.rsvp!=='no').reduce((a,i)=>a+party(i),0);
+const CATM=[['a','Adultos'],['j','Jóvenes y adolescentes'],['n','Niños']];
+const CATL={a:['adulto','adultos'],j:['joven o adolescente','jóvenes y adolescentes'],n:['niño','niños']};
+const TTL=['Cualquiera','Adultos','Jóvenes y adolescentes','Niños'],TTK=['','a','j','n'];
+const cnt=(c,k)=>k+' '+CATL[c][k===1?0:1];
+const catN=(i,c)=>{const e=ages(i);return c==='a'?e.a:c==='j'?e.j+e.t:e.n};
+const seatOf=(i,c)=>i.mx&&i.mx[c]!==undefined?i.mx[c]:(i.mesa||'');
+function setSeat(i,c,v){i.mx=i.mx||{a:seatOf(i,'a'),j:seatOf(i,'j'),n:seatOf(i,'n')};i.mx[c]=v}
+const unseated=i=>CATM.reduce((s,[c])=>s+(seatOf(i,c)?0:catN(i,c)),0);
+const seatText=i=>[...new Set(CATM.filter(([c])=>catN(i,c)>0).map(([c])=>seatOf(i,c)).filter(Boolean))].join(', ');
+const ocup=n=>S.inv.filter(i=>i.rsvp!=='no').reduce((a,i)=>a+CATM.reduce((t,[c])=>t+(seatOf(i,c)===n?catN(i,c):0),0),0);
+const tableGuests=n=>S.inv.filter(i=>i.rsvp!=='no').map(i=>[i,CATM.map(([c])=>[c,seatOf(i,c)===n?catN(i,c):0]).filter(x=>x[1]>0)]).filter(x=>x[1].length);
+const partTxt=(i,parts)=>parts.reduce((a,x)=>a+x[1],0)===party(i)?'':parts.map(([c,k])=>cnt(c,k)).join(', ');
 
 /* ===== utilidades, importación y exportación ===== */
 const nrm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9+&?]+/g,' ').trim();
@@ -166,8 +177,8 @@ function editGuest(id){const i=S.inv.find(x=>x.id==id);if(!i)return;const E=ages
 
 /* ---- exportación ---- */
 function DATASETS(){
- const inv=S.inv.map(i=>{const e=ages(i);return[i.n,+i.acomp||0,party(i),e.a,e.j,e.t,e.n,i.g,ST[i.rsvp||'pen'],i.mesa||'',i.tel||'']});
- const mesas=S.mesas.map(m=>{const o=ocup(m.n);return[m.n,m.cap,o,m.cap-o,S.inv.filter(i=>i.mesa===m.n&&i.rsvp!=='no').map(i=>i.n+(i.acomp>0?' +'+i.acomp:'')).join(', ')]});
+ const inv=S.inv.map(i=>{const e=ages(i);return[i.n,+i.acomp||0,party(i),e.a,e.j,e.t,e.n,i.g,ST[i.rsvp||'pen'],seatText(i),i.tel||'']});
+ const mesas=S.mesas.map(m=>{const o=ocup(m.n);return[m.n,m.cap,o,m.cap-o,tableGuests(m.n).map(([i,p])=>i.n+(partTxt(i,p)?' ('+partTxt(i,p)+')':(i.acomp>0?' +'+i.acomp:''))).join(', ')]});
  const menus=[...MENUS.map(m=>[m,menuN(m,['si']),menuN(m,['pen']),menuN(m,['si','pen']),(S.carta.platos[m]||[]).map(x=>x.t).join(' · ')]),...S.carta.extras.map(x=>[x.k,'','','',x.t])];
  const pres=S.gas.map(g=>[g.d,g.c,+g.monto||0,+g.pagado||0,(+g.monto||0)-(+g.pagado||0)]);
  if(pres.length)pres.push(['TOTAL','',tot(),pag(),tot()-pag()]);
@@ -222,7 +233,7 @@ resumen(){
   S.gas.filter(g=>g.vence&&g.monto>g.pagado).sort((x,y)=>x.vence.localeCompare(y.vence)).forEach(g=>{const d=Math.round((new Date(g.vence+'T00:00:00')-hoy)/864e5);if(d<=30)al.push([d<0?'bad':'',`${esc(g.d)}: ${clp(g.monto-g.pagado)} ${d<0?'vencido':d===0?'vence hoy':'vence en '+d+(d===1?' día':' días')}`,'presupuesto'])});
   if(p&&t>p)al.push(['bad','Presupuesto excedido en '+clp(t-p),'presupuesto']);
   const over=S.mesas.filter(m=>ocup(m.n)>m.cap).length;if(over)al.push(['bad',over+(over===1?' mesa sobrepasada':' mesas sobrepasadas'),'mesas']);
-  const sin=S.inv.filter(i=>!i.mesa&&i.rsvp==='si').reduce((x,i)=>x+party(i),0);if(sin&&S.mesas.length)al.push(['',sin+' confirmados sin mesa','mesas']);
+  const sin=S.inv.filter(i=>i.rsvp==='si').reduce((x,i)=>x+unseated(i),0);if(sin&&S.mesas.length)al.push(['',sin+' confirmados sin mesa','mesas']);
   if(c.pen)al.push(['',c.pen+(c.pen===1?' persona':' personas')+' por confirmar','invitados']);
   return `<div class="grid3">
    <button class="card gauge" data-go="invitados">${ring([[pct(c.si,tIn),'var(--ok)'],[pct(c.pen,tIn),'var(--warn)'],[pct(c.no,tIn),'var(--bad)']],c.si,'de '+tIn,c.si+' confirmados de '+tIn)}<h3>Invitados</h3><span>${c.si} confirmados · ${c.pen} pendientes</span></button>
@@ -264,7 +275,7 @@ invitados(){
    <div class="chips">${chip('a','todos','Todos')}${chip('a','si','Confirmaron')}${chip('a','pen','Pendientes')}${chip('a','no','No asisten')}</div>
    ${(()=>{const gl=grupos().filter(g=>S.inv.some(i=>i.g===g));return gl.length>8?`<div class="row"><select id="fgSel"><option value="todos">Todas las familias (${gl.length})</option>${gl.sort((a,b)=>a.localeCompare(b,'es')).map(g=>`<option value="${esc(g)}" ${FG===g?'selected':''}>${esc(g)}</option>`).join('')}</select></div>`:`<div class="chips">${chip('g','todos','Todas las familias')}${gl.map(g=>chip('g',g,g)).join('')}</div>`})()}
    <p class="mut" style="font-size:13px;margin:0 0 4px">Mostrando ${L.length} de ${S.inv.length}</p>
-   <div class="glist">${L.map(i=>{const st=i.rsvp||'pen';return `<div class="g ${st}"><div class="av">${esc(ini(i.n))}</div><div class="grow"><b>${esc(i.n)}</b>${i.acomp>0?` <span class="mut">+${i.acomp}</span>`:''}<small>${esc(i.g)}${i.mesa?' · '+esc(i.mesa):''}</small>${party(i)>1?`<small>${ageText(i)}</small>`:''}</div>
+   <div class="glist">${L.map(i=>{const st=i.rsvp||'pen';return `<div class="g ${st}"><div class="av">${esc(ini(i.n))}</div><div class="grow"><b>${esc(i.n)}</b>${i.acomp>0?` <span class="mut">+${i.acomp}</span>`:''}<small>${esc(i.g)}${seatText(i)?' · '+esc(seatText(i)):''}</small>${party(i)>1?`<small>${ageText(i)}</small>`:''}</div>
     <span class="st ${st}"><i></i>${ST[st]}</span>
     <select data-rs="${i.id}"><option value="pen" ${st==='pen'?'selected':''}>Pendiente</option><option value="si" ${st==='si'?'selected':''}>Confirmó</option><option value="no" ${st==='no'?'selected':''}>No asiste</option></select>
     ${st==='pen'?`<button class="btn ghost sm" data-wa="${i.id}">Recordar</button>`:''}
@@ -283,7 +294,7 @@ menu(){
    <div class="list">${list(C.extras,d=>d.id,'xe')||'<div class="empty">Aún no hay postres ni extras</div>'}</div></div>`},
 mesas(){
   const cap=S.mesas.reduce((a,m)=>a+m.cap,0),sent=S.mesas.reduce((a,m)=>a+ocup(m.n),0);
-  const sin=S.inv.filter(i=>!i.mesa&&i.rsvp!=='no'),sinN=sin.reduce((a,i)=>a+party(i),0);
+  const sinN=S.inv.filter(i=>i.rsvp!=='no').reduce((a,i)=>a+unseated(i),0);
   const llenas=S.mesas.filter(m=>ocup(m.n)===m.cap),pasadas=S.mesas.filter(m=>ocup(m.n)>m.cap);
   const svg=m=>{const o=ocup(m.n),n=Math.max(m.cap,o),r=Math.max(3,Math.min(9,Math.PI*62/n*.75));let s='';
     for(let i=0;i<n;i++){const a=-Math.PI/2+2*Math.PI*i/n,x=80+62*Math.cos(a),y=80+62*Math.sin(a);
@@ -291,16 +302,16 @@ mesas(){
     const nm=m.n.length>12?m.n.slice(0,11)+'…':m.n;
     return `<svg viewBox="0 0 160 160" role="img" aria-label="${esc(m.n)}: ${o} de ${m.cap}"><circle cx="80" cy="80" r="40" style="fill:var(--field);stroke:var(--line)" stroke-width="2"/>${s}<text x="80" y="76" text-anchor="middle" style="fill:var(--ink);font:600 14px Inter,sans-serif">${esc(nm)}</text><text x="80" y="94" text-anchor="middle" style="fill:var(--mut);font:12px Inter,sans-serif">${o}/${m.cap}</text></svg>`};
   const gs=grupos().filter(g=>S.inv.some(i=>i.g===g&&i.rsvp!=='no'));
-  const famRow=S.mesas.length&&gs.length?`<div class="row"><select id="fG">${gs.map(g=>`<option value="${esc(g)}">${esc(g)} · ${S.inv.filter(i=>i.g===g&&i.rsvp!=='no').reduce((a,i)=>a+party(i),0)} pers.</option>`).join('')}</select><select id="fM">${S.mesas.map(m=>{const l=m.cap-ocup(m.n);return `<option value="${esc(m.n)}">${esc(m.n)} · ${l>=0?l+' libres':'sobran '+(-l)}</option>`}).join('')}</select><button class="btn" id="fAdd">Asignar familia completa</button></div>`:'';
-  const opts=sel=>`<option value="">Sin mesa</option>`+S.mesas.map(m=>{const l=m.cap-ocup(m.n);return `<option value="${esc(m.n)}" ${sel===m.n?'selected':''}>${esc(m.n)} · ${l>0?l+' libres':l===0?'llena':'sobran '+(-l)}</option>`}).join('');
+  const famRow=S.mesas.length&&gs.length?`<div class="row"><select id="fG">${gs.map(g=>`<option value="${esc(g)}">${esc(g)} · ${S.inv.filter(i=>i.g===g&&i.rsvp!=='no').reduce((a,i)=>a+party(i),0)} pers.</option>`).join('')}</select><select id="fM">${S.mesas.map(m=>{const l=m.cap-ocup(m.n);return `<option value="${esc(m.n)}">${esc(m.n)} · ${l>=0?l+' libres':'sobran '+(-l)}</option>`}).join('')}</select><select id="fC"><option value="">Todos</option>${CATM.map(([c,l])=>`<option value="${c}">Solo ${l.toLowerCase()}</option>`).join('')}</select><button class="btn" id="fAdd">Asignar a la mesa</button></div>`:'';
+  const opts=sel=>`<option value="">Sin mesa</option>`+S.mesas.map(m=>{const l=m.cap-ocup(m.n);return `<option value="${esc(m.n)}" ${sel===m.n?'selected':''}>${esc(m.n)}${m.t?' · '+TTL[TTK.indexOf(m.t)]:''} · ${l>0?l+' libres':l===0?'llena':'sobran '+(-l)}</option>`}).join('');
   return `<div class="card"><h2>Mesas</h2><div class="kpis"><div class="kpi"><b>${S.mesas.length}</b><span>Mesas</span></div><div class="kpi"><b>${cap}</b><span>Capacidad total</span></div><div class="kpi si"><b>${sent}</b><span>Personas sentadas</span></div><div class="kpi ${cap-sent<0?'no':''}"><b>${cap-sent}</b><span>Asientos libres</span></div><div class="kpi ${sinN?'pen':''}"><b>${sinN}</b><span>Sin mesa</span></div></div>
-   <div class="row"><input id="mN" placeholder="Nombre de la mesa (ej: Mesa 1, Familia)"><input id="mC" type="number" min="1" value="10" placeholder="Capacidad" style="max-width:130px"><button class="btn" id="mAdd">Agregar mesa</button>${S.mesas.length&&sinN?'<button class="btn ghost" id="mAuto">Acomodar automáticamente</button>':''}</div>${famRow}</div>
+   <div class="row"><input id="mN" placeholder="Nombre de la mesa (ej: Mesa 1, Familia)"><input id="mC" type="number" min="1" value="10" placeholder="Capacidad" style="max-width:130px"><select id="mT" style="max-width:210px" aria-label="Para quién es la mesa">${TTL.map((l,k)=>`<option value="${TTK[k]}">${k?'Mesa de '+l.toLowerCase():'Mesa para cualquiera'}</option>`).join('')}</select><button class="btn" id="mAdd">Agregar mesa</button>${S.mesas.length&&sinN?'<button class="btn ghost" id="mAuto">Acomodar automáticamente</button>':''}</div>${famRow}</div>
   ${pasadas.map(m=>`<div class="alert bad">⚠️ <b>${esc(m.n)}</b> está sobrepasada: ${ocup(m.n)-m.cap} persona(s) de más. Mueve invitados a otra mesa.</div>`).join('')}
   ${llenas.length?`<div class="alert">🔔 Mesas completas: <b>${llenas.map(m=>esc(m.n)).join(', ')}</b></div>`:''}
-  <div class="tables">${S.mesas.map(m=>{const o=ocup(m.n),l=m.cap-o,inv=S.inv.filter(i=>i.mesa===m.n&&i.rsvp!=='no');return `<div class="card ${o>m.cap?'over':o===m.cap?'full':''}">${svg(m)}
+  <div class="tables">${S.mesas.map(m=>{const o=ocup(m.n),l=m.cap-o,inv=tableGuests(m.n);return `<div class="card ${o>m.cap?'over':o===m.cap?'full':''}">${svg(m)}${m.t?`<div class="mut" style="text-align:center;font-size:12px;margin:-2px 0 6px">${TTL[TTK.indexOf(m.t)]}</div>`:''}
     <div class="row" style="justify-content:center;margin:0 0 8px"><span class="tag ${l<0?'no':l===0?'si':'pen'}">${l<0?'Sobrepasada +'+(-l):l===0?'Mesa completa':l+' lugares libres'}</span><button class="x" data-em="${m.id}" aria-label="Editar mesa">✎</button><button class="x" data-dm="${m.id}" aria-label="Eliminar mesa">×</button></div>
-    <div class="chips" style="justify-content:center;margin:0">${inv.map(i=>`<span class="chip sm">${esc(i.n)}${i.acomp>0?' +'+i.acomp:''}</span>`).join('')||'<span class="mut">Vacía</span>'}</div></div>`}).join('')||'<div class="empty">Crea tu primera mesa para empezar</div>'}</div>
-  <div class="card" style="margin-top:14px"><h3>Distribución de invitados</h3><div class="glist">${S.inv.filter(i=>i.rsvp!=='no').map(i=>`<div class="g ${i.rsvp||'pen'}"><div class="av">${esc(ini(i.n))}</div><div class="grow"><b>${esc(i.n)}</b>${i.acomp>0?` <span class="mut">+${i.acomp}</span>`:''}<small>${esc(i.g)}</small></div><select data-am="${i.id}">${opts(i.mesa)}</select></div>`).join('')||'<div class="empty">No hay invitados</div>'}</div></div>`},
+    <div class="chips" style="justify-content:center;margin:0">${inv.map(([i,p])=>`<span class="chip sm">${esc(i.n)}${partTxt(i,p)?' · '+esc(partTxt(i,p)):(i.acomp>0?' +'+i.acomp:'')}</span>`).join('')||'<span class="mut">Vacía</span>'}</div></div>`}).join('')||'<div class="empty">Crea tu primera mesa para empezar</div>'}</div>
+  <div class="card" style="margin-top:14px"><h3>Distribución de invitados</h3><div class="glist">${S.inv.filter(i=>i.rsvp!=='no').map(i=>`<div class="g ${i.rsvp||'pen'}"><div class="av">${esc(ini(i.n))}</div><div class="grow"><b>${esc(i.n)}</b>${i.acomp>0?` <span class="mut">+${i.acomp}</span>`:''}<small>${esc(i.g)}</small></div><div class="seats">${CATM.filter(([c])=>catN(i,c)>0).map(([c])=>`<label>${cnt(c,catN(i,c))}<select data-sm="${i.id}:${c}">${opts(seatOf(i,c))}</select></label>`).join('')}</div></div>`).join('')||'<div class="empty">No hay invitados</div>'}</div></div>`},
 presupuesto(){
   const p=+S.cfg.presupuesto||0,t=tot(),by=CATS.map(c=>[c,S.gas.filter(g=>g.c===c).reduce((a,g)=>a+(+g.monto||0),0)]).filter(x=>x[1]>0),mx=Math.max(1,...by.map(x=>x[1]));
   return `<div class="card"><h2>Presupuesto</h2><div class="grid"><div class="stat"><b>${clp(p)}</b><span>presupuesto</span></div><div class="stat"><b>${clp(t)}</b><span>comprometido</span></div><div class="stat"><b>${clp(pag())}</b><span>pagado</span></div><div class="stat"><b style="color:${p-t<0?'var(--bad)':'var(--ok)'}">${clp(p-t)}</b><span>disponible</span></div></div></div>
@@ -338,13 +349,15 @@ function whatsapp(i){
  const up=()=>{$('#wA').href='https://wa.me/'+tel+'?text='+encodeURIComponent($('#wT').value)};up();$('#wT').oninput=up;$('#wX').onclick=closeModal;
  $('#wC').onclick=async()=>{try{await navigator.clipboard.writeText($('#wT').value);toast('Mensaje copiado')}catch(e){$('#wT').select()}}}
 function autoSeat(){
- const u=JSON.stringify(S),fam={};S.inv.filter(i=>!i.mesa&&i.rsvp!=='no').forEach(i=>(fam[i.g]=fam[i.g]||[]).push(i));
+ const u=JSON.stringify(S),units={};
+ S.inv.filter(i=>i.rsvp!=='no').forEach(i=>CATM.forEach(([c])=>{const k=catN(i,c);if(k>0&&!seatOf(i,c))(units[i.g+'|'+c]=units[i.g+'|'+c]||{g:i.g,c,list:[]}).list.push([i,k])}));
  const free=m=>m.cap-ocup(m.n);let n=0,left=0;
- Object.values(fam).sort((a,b)=>b.reduce((s,i)=>s+party(i),0)-a.reduce((s,i)=>s+party(i),0)).forEach(list=>{
-  const size=list.reduce((s,i)=>s+party(i),0),g=list[0].g;
-  const same=m=>S.inv.some(i=>i.mesa===m.n&&i.g===g);
-  const whole=S.mesas.filter(m=>free(m)>=size).sort((a,b)=>same(b)-same(a)||free(a)-free(b))[0];
-  list.forEach(i=>{const m=whole||S.mesas.filter(m=>free(m)>=party(i)).sort((a,b)=>same(b)-same(a)||free(b)-free(a))[0];if(m){i.mesa=m.n;n+=party(i)}else left+=party(i)})});
+ Object.values(units).sort((x,y)=>y.list.reduce((s,z)=>s+z[1],0)-x.list.reduce((s,z)=>s+z[1],0)).forEach(U=>{
+  const size=U.list.reduce((s,z)=>s+z[1],0),ok=S.mesas.filter(m=>!m.t||m.t===U.c),pref=ok.filter(m=>m.t===U.c);
+  const same=m=>S.inv.some(i=>i.g===U.g&&catN(i,U.c)>0&&seatOf(i,U.c)===m.n);
+  const rank=(a,b)=>same(b)-same(a)||(b.t===U.c)-(a.t===U.c)||free(a)-free(b);
+  const whole=[...ok].filter(m=>free(m)>=size).sort(rank)[0];
+  U.list.forEach(([i,k])=>{const m=whole||[...ok].filter(m=>free(m)>=k).sort((a,b)=>same(b)-same(a)||(b.t===U.c)-(a.t===U.c)||free(b)-free(a))[0];if(m){setSeat(i,U.c,m.n);n+=k}else left+=k})});
  commit();toast(n+' personas acomodadas'+(left?', '+left+' sin espacio':''),u)}
 function head(){
  const nm=S.cfg.nombres||'Nuestro Matrimonio';$('#hTitulo').textContent=nm;
@@ -376,7 +389,7 @@ function bind(){
   on('#bCopy',async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);$('#bCopy').textContent='¡Copiado!'}catch(e){const a=$('#bTxt');a.style.display='block';a.value=t;a.select()}});
   on('#bImp',()=>{const a=$('#bTxt');if(a.style.display==='none'){a.style.display='block';a.value='';return}try{const o=JSON.parse(a.value);if(o.cfg&&o.inv){const u=JSON.stringify(S);S=migrate(o);commit();toast('Respaldo restaurado',u)}else{a.value='';a.placeholder='Respaldo inválido'}}catch(e){a.value='';a.placeholder='Respaldo inválido'}});
   on('#iAdd',()=>{const n=$('#iN').value.trim();if(!n)return;S.inv.push({id:uid(),n,acomp:+$('#iA').value||0,g:clean($('#iG').value)||'Sin grupo',menu:'',mesa:'',rsvp:'pen'});commit()});
-  on('#mAdd',()=>{const n=$('#mN').value.trim();if(!n||S.mesas.some(m=>m.n===n))return;S.mesas.push({id:uid(),n,cap:+$('#mC').value||10});commit()});
+  on('#mAdd',()=>{const n=$('#mN').value.trim();if(!n||S.mesas.some(m=>m.n===n))return;S.mesas.push({id:uid(),n,cap:+$('#mC').value||10,t:$('#mT').value});commit()});
   on('#gAdd',()=>{const d=$('#gD').value.trim();if(!d)return;S.gas.push({id:uid(),d,c:$('#gC').value,monto:+$('#gM').value||0,pagado:+$('#gP').value||0,vence:$('#gV').value});commit()});
   on('#kAdd',()=>{const t=$('#kT').value.trim();if(!t)return;S.chk.push({id:uid(),t,done:false,m:+$('#kM').value||1});commit()});
   on('#pAdd',()=>{const n=$('#pN').value.trim();if(!n)return;S.prov.push({id:uid(),n,r:$('#pR').value.trim(),c:$('#pC').value.trim(),k:+$('#pK').value||0,est:$('#pE').value});commit()});
@@ -390,15 +403,15 @@ function bind(){
   document.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>exportPdf(b.dataset.pdf).catch(fail));
   document.querySelectorAll('[data-eg]').forEach(b=>b.onclick=()=>editGuest(b.dataset.eg));
   const q=$('#iQ');if(q)q.oninput=()=>{const p=q.selectionStart;FQ=q.value;render();const n=$('#iQ');n.focus();n.setSelectionRange(p,p)};
-  on('#fAdd',()=>{const g=$('#fG').value,m=$('#fM').value;if(!g||!m)return;S.inv.forEach(i=>{if(i.g===g&&i.rsvp!=='no')i.mesa=m});commit();const mm=S.mesas.find(x=>x.n===m);toast(ocup(m)>mm.cap?'La mesa '+m+' quedó sobrepasada':'Familia asignada a '+m)});
-  const del=(attr,key)=>document.querySelectorAll(`[${attr}]`).forEach(b=>b.onclick=()=>{const u=JSON.stringify(S);S[key]=S[key].filter(i=>i.id!=b.getAttribute(attr));if(key==='mesas')S.inv.forEach(i=>{if(!S.mesas.some(m=>m.n===i.mesa))i.mesa=''});commit();toast('Eliminado',u)});
+  on('#fAdd',()=>{const g=$('#fG').value,m=$('#fM').value;if(!g||!m)return;const cc=$('#fC').value;S.inv.forEach(i=>{if(i.g===g&&i.rsvp!=='no')CATM.forEach(([c])=>{if((!cc||cc===c)&&catN(i,c)>0)setSeat(i,c,m)})});commit();const mm=S.mesas.find(x=>x.n===m);toast(ocup(m)>mm.cap?'La mesa '+m+' quedó sobrepasada':'Asignado a '+m)});
+  const del=(attr,key)=>document.querySelectorAll(`[${attr}]`).forEach(b=>b.onclick=()=>{const u=JSON.stringify(S);S[key]=S[key].filter(i=>i.id!=b.getAttribute(attr));if(key==='mesas')S.inv.forEach(i=>{if(!S.mesas.some(m=>m.n===i.mesa))i.mesa='';if(i.mx)for(const c in i.mx)if(!S.mesas.some(m=>m.n===i.mx[c]))i.mx[c]=''});commit();toast('Eliminado',u)});
   del('data-di','inv');del('data-dg','gas');del('data-dk','chk');del('data-dp','prov');del('data-dm','mesas');del('data-dr','crono');
   const sel=(attr,list,fld)=>document.querySelectorAll(`[${attr}]`).forEach(s=>s.onchange=()=>{S[list].find(i=>i.id==s.getAttribute(attr))[fld]=s.value;commit()});
   sel('data-rs','inv','rsvp');sel('data-mu','inv','menu');sel('data-am','inv','mesa');sel('data-ps','prov','est');
   document.querySelectorAll('[data-ck]').forEach(c=>c.onchange=()=>{S.chk.find(i=>i.id==c.dataset.ck).done=c.checked;commit()});
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{TAB=b.dataset.go;render();scrollTo(0,0)});
   const ed=(a,f)=>document.querySelectorAll(`[${a}]`).forEach(b=>b.onclick=()=>f(b.getAttribute(a)));
-  ed('data-em',id=>{const m=S.mesas.find(x=>x.id==id);form('Editar mesa',[['n','Nombre',m.n],['cap','Capacidad',m.cap,'number']],v=>{if(!v.n||S.mesas.some(x=>x!==m&&x.n===v.n)){toast('Usa un nombre que no esté repetido');return false}S.inv.forEach(i=>{if(i.mesa===m.n)i.mesa=v.n});m.n=v.n;m.cap=Math.max(1,+v.cap||1)})});
+  ed('data-em',id=>{const m=S.mesas.find(x=>x.id==id);form('Editar mesa',[['n','Nombre',m.n],['cap','Capacidad',m.cap,'number'],['t','Para',TTL[TTK.indexOf(m.t||'')],TTL]],v=>{if(!v.n||S.mesas.some(x=>x!==m&&x.n===v.n)){toast('Usa un nombre que no esté repetido');return false}S.inv.forEach(i=>{if(i.mesa===m.n)i.mesa=v.n;if(i.mx)for(const c in i.mx)if(i.mx[c]===m.n)i.mx[c]=v.n});m.n=v.n;m.t=TTK[TTL.indexOf(v.t)]||'';m.cap=Math.max(1,+v.cap||1)})});
   ed('data-edg',id=>{const g=S.gas.find(x=>x.id==id);form('Editar gasto',[['d','Concepto',g.d],['c','Categoría',g.c,CATS],['monto','Monto',g.monto,'number'],['pagado','Pagado',g.pagado,'number'],['vence','Vence',g.vence||'','date']],v=>{if(!v.d)return false;Object.assign(g,v,{monto:+v.monto||0,pagado:+v.pagado||0})})});
   ed('data-ek',id=>{const c=S.chk.find(x=>x.id==id);form('Editar tarea',[['t','Tarea',c.t],['m','Meses antes de la boda',c.m,'number']],v=>{if(!v.t)return false;c.t=v.t;c.m=Math.max(0,+v.m||0)})});
   ed('data-ep',id=>{const p=S.prov.find(x=>x.id==id);form('Editar proveedor',[['n','Nombre',p.n],['r','Rubro',p.r],['c','Contacto',p.c],['k','Costo (CLP)',p.k,'number']],v=>{if(!v.n)return false;Object.assign(p,v,{k:+v.k||0})})});
@@ -413,6 +426,7 @@ function bind(){
   on('#xAdd',()=>{const t=clean($('#xT').value);if(!t)return;S.carta.extras.push({id:uid(),k:$('#xK').value,t});commit()});
   document.querySelectorAll('[data-xd]').forEach(b=>b.onclick=()=>{const u=JSON.stringify(S);S.carta.extras=S.carta.extras.filter(d=>d.id!=b.dataset.xd);commit();toast('Eliminado',u)});
   document.querySelectorAll('[data-xe]').forEach(b=>b.onclick=()=>{const d=S.carta.extras.find(x=>x.id==b.dataset.xe);if(d)form('Editar',[['k','Tipo',d.k,KINDS],['t','Descripción',d.t]],v=>{if(!v.t)return false;d.k=v.k;d.t=v.t})});
+  document.querySelectorAll('[data-sm]').forEach(e=>e.onchange=()=>{const[id,c]=e.dataset.sm.split(':'),i=S.inv.find(x=>x.id==id);setSeat(i,c,e.value);commit();const m=S.mesas.find(x=>x.n===e.value);if(m&&ocup(m.n)>m.cap)toast('La mesa '+m.n+' quedó sobrepasada')});
   on('#mAuto',autoSeat);
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;render()});
