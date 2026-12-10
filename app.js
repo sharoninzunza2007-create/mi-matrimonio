@@ -374,10 +374,10 @@ const ppm=()=>PW/(+S.plano.mw||20);
 const mtr=v=>(v/ppm()).toLocaleString('es-CL',{maximumFractionDigits:1});
 const PW=1000,PH=640;
 const ELEM={
- bano:{l:'Baño',ic:'🚻',w:120,h:90,g:'s'},cocina:{l:'Cocina',ic:'🍳',w:150,h:110,g:'s'},bar:{l:'Bar / bebidas',ic:'🍹',w:140,h:60,g:'s'},entrada:{l:'Entrada',ic:'🚪',w:130,h:44,g:'s'},
+ bano:{l:'Baño hombres',ic:'🚹',w:150,h:190,g:'s'},banof:{l:'Baño mujeres',ic:'🚺',w:150,h:190,g:'s'},cocina:{l:'Cocina',ic:'🍳',w:190,h:150,g:'s'},bar:{l:'Bar / bebidas',ic:'🍹',w:140,h:60,g:'s'},entrada:{l:'Entrada',ic:'🚪',w:130,h:44,g:'s'},
  sonido:{l:'Sonido / DJ',ic:'🎛️',w:120,h:80,g:'m'},musicos:{l:'Músicos / escenario',ic:'🎸',w:240,h:90,g:'m'},
  pista:{l:'Pista de baile',ic:'💃',w:240,h:130,g:'d'},novios:{l:'Mesa de novios',ic:'💍',w:200,h:60,g:'d'},torta:{l:'Torta',ic:'🎂',w:60,h:60,g:'d'},otro:{l:'Otro',ic:'📍',w:100,h:70,g:'d'}};
-const PTPL=[['musicos',500,62],['sonido',770,62],['pista',500,205],['novios',170,70],['torta',170,150],['bano',930,90],['cocina',925,225],['bar',930,330],['entrada',500,612]];
+const PTPL=[['musicos',500,62],['sonido',770,62],['pista',500,205],['novios',170,70],['torta',170,150],['banof',755,125],['bano',915,125],['cocina',890,330],['bar',910,500],['entrada',500,612]];
 const clampP=(v,a,b)=>Math.max(a,Math.min(b,v));
 const tblR=m=>S.plano.rad&&S.plano.rad[m.id]?S.plano.rad[m.id]:Math.max(28,Math.min(48,16+m.cap*2.2));
 const SHP=[['redonda','Redonda'],['cuadrada','Cuadrada'],['rectangular','Rectangular'],['ovalada','Ovalada'],['imperial','Imperial (larga)']];
@@ -413,9 +413,14 @@ const rotP=(q,deg)=>{const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return[
 const outAng=(q,d)=>{if(d.f==='redonda'||d.f==='ovalada')return Math.atan2(q[1],q[0]);const dx=Math.abs(q[0])-d.w/2,dy=Math.abs(q[1])-d.h/2;return dy>=dx?(q[1]<0?-Math.PI/2:Math.PI/2):(q[0]<0?Math.PI:0)};
 const PP={bg:'#eadfca',line:'#dccdb0',ink:'#25201c',mut:'#7a6e5d',acc:'#d9a0ad',gold:'#a8844a',ok:'#5d8f6b',bad:'#c0564d',card:'#fffdf7',tint:'#efe3c8'};
 function fixtures(it,P){const w=it.w,h=it.h,x0=-w/2,y0=-h/2,ln=`stroke:${P.ink};stroke-width:1`,wh=`fill:#fff;${ln}`;let o='';
- if(it.k==='bano'){const n=Math.max(1,Math.floor((w-14)/36)),sw=(w-12)/n;
-  for(let i=0;i<n;i++){const cx=x0+6+sw*(i+.5);o+=`<rect x="${cx-7}" y="${y0+6}" width="14" height="5" rx="1" style="${wh}"/><ellipse cx="${cx}" cy="${y0+19}" rx="6.5" ry="8.5" style="${wh}"/><ellipse cx="${cx}" cy="${y0+19}" rx="3.5" ry="5" style="fill:none;stroke:${P.ink};stroke-width:.7"/>`;if(i>0)o+=`<line x1="${x0+6+sw*i}" y1="${y0}" x2="${x0+6+sw*i}" y2="${y0+Math.min(h*.6,44)}" style="stroke:${P.ink};stroke-width:3"/>`}
-  if(h>=70){const m=Math.max(1,Math.floor((w-70)/26));for(let i=0;i<m;i++){const cx=x0+14+i*26;o+=`<rect x="${cx}" y="${y0+h-22}" width="18" height="12" rx="3" style="${wh}"/><circle cx="${cx+9}" cy="${y0+h-16}" r="3" style="fill:none;${ln}"/>`}}}
+ if(isBano(it.k)){const wl=`stroke:${P.ink};stroke-width:4`,toi=(cx,cy,rot)=>`<g transform="translate(${cx} ${cy}) rotate(${rot})"><rect x="-6" y="-10" width="12" height="6" rx="1" style="${wh}"/><ellipse cx="0" cy="3" rx="6.5" ry="8.5" style="${wh}"/><ellipse cx="0" cy="3" rx="3.4" ry="5" style="fill:none;stroke:${P.ink};stroke-width:.7"/></g>`,sink=(cx,cy,rot)=>`<g transform="translate(${cx} ${cy}) rotate(${rot})"><rect x="-8" y="-6" width="16" height="12" rx="3" style="${wh}"/><circle cx="0" cy="0" r="3" style="fill:none;${ln}"/></g>`;
+  if(h>w*1.05){const n=Math.max(1,Math.floor((h-24)/36)),sh=(h-16)/n,sd=Math.min(w*.52,64);
+   for(let i=0;i<n;i++){const cy=y0+8+sh*(i+.5);o+=toi(x0+w-sd/2-4,cy,90);if(i>0)o+=`<line x1="${x0+w}" y1="${y0+8+sh*i}" x2="${x0+w-sd}" y2="${y0+8+sh*i}" style="${wl}"/>`}
+   o+=`<line x1="${x0+w-sd}" y1="${y0+8}" x2="${x0+w-sd}" y2="${y0+8+sh*n}" style="stroke:${P.ink};stroke-width:2"/>`;
+   const m=Math.max(1,Math.floor((h-60)/30));for(let i=0;i<m;i++)o+=sink(x0+14,y0+22+i*30,90)}
+  else{const n=Math.max(1,Math.floor((w-14)/36)),sw=(w-12)/n;
+   for(let i=0;i<n;i++){const cx=x0+6+sw*(i+.5);o+=toi(cx,y0+18,0);if(i>0)o+=`<line x1="${x0+6+sw*i}" y1="${y0}" x2="${x0+6+sw*i}" y2="${y0+Math.min(h*.6,48)}" style="${wl}"/>`}
+   if(h>=70){const m=Math.max(1,Math.floor((w-70)/26));for(let i=0;i<m;i++)o+=sink(x0+24+i*26,y0+h-20,0)}}}
  else if(it.k==='cocina'){const n=Math.max(1,Math.min(4,Math.floor((w-30)/26)));o+=`<rect x="${x0+6}" y="${y0+6}" width="${w-12}" height="14" rx="2" style="fill:#e7dab9;${ln}"/>`;
   for(let i=0;i<n;i++)o+=`<circle cx="${x0+18+i*24}" cy="${y0+13}" r="4.5" style="fill:#fff;${ln}"/><circle cx="${x0+18+i*24}" cy="${y0+13}" r="1.8" style="fill:${P.ink}"/>`;
   o+=`<rect x="${x0+w-34}" y="${y0+8}" width="22" height="10" rx="3" style="${wh}"/>`;if(h>=70)o+=`<rect x="${-w*.22}" y="${-h*.08}" width="${w*.44}" height="${h*.22}" rx="3" style="fill:#e7dab9;${ln}"/>`}
@@ -426,24 +431,24 @@ function fixtures(it,P){const w=it.w,h=it.h,x0=-w/2,y0=-h/2,ln=`stroke:${P.ink};
  else if(it.k==='novios'){const n=Math.max(2,Math.floor(w/28));o+=`<rect x="${x0+8}" y="${-h*.18}" width="${w-16}" height="${h*.36}" rx="4" style="fill:#fffdf9;${ln}"/>`;for(let i=0;i<n;i++)o+=`<rect x="${x0+8+(w-16)*(i+.5)/n-6}" y="${h*.18+3}" width="12" height="12" rx="3.5" style="fill:#d9a0ad;${ln}"/>`}
  else if(it.k==='torta'){const r=Math.min(w,h)/2-4;o+=`<circle r="${r}" style="${wh}"/><circle r="${r*.6}" style="fill:#f5c9d3;${ln}"/><circle r="${r*.25}" style="fill:#fff;${ln}"/>`}
  return o}
-const FIXK=['bano','cocina','bar','entrada'];
-function roomFill(it){if(it.k==='bano')return /muj|dama|fem|ni[nñ]a|ella/i.test(it.label)?'#fbe0e7':'#e1ecfb';return({cocina:'#f7edd4',bar:'#f3e6d1',entrada:'#e8f1e4',sonido:'#ebe6f3',musicos:'#f1e7f1',pista:'url(#pq)',novios:'#fbeaee',torta:'none'})[it.k]||'#fffdf7'}
+const FIXK=['bano','banof','cocina','bar','entrada'];const isBano=k=>k==='bano'||k==='banof';
+function roomFill(it){if(isBano(it.k))return it.k==='banof'||/muj|dama|fem|ni[nñ]a|ella/i.test(it.label)?'#fbe0e7':'#e1ecfb';return({cocina:'#f7edd4',bar:'#f3e6d1',entrada:'#e8f1e4',sonido:'#ebe6f3',musicos:'#f1e7f1',pista:'url(#pq)',novios:'#fbeaee',torta:'none'})[it.k]||'#fffdf7'}
 function planoSvg(P,sel,full){
  const pl=S.plano,st=(f,s,w)=>`style="fill:${f};stroke:${s||'none'};stroke-width:${w||0}"`;
  const tx=(t,y,sz,wt,col,extra)=>`<text y="${y}" text-anchor="middle" style="fill:${col};font:${wt} ${sz}px Inter,Arial,sans-serif;${extra||''}">${esc(t)}</text>`;
  const cut=(t,n)=>String(t).length>n?String(t).slice(0,n-1)+'…':String(t);
- const badge=(t,id,x,y,on,lk)=>on||lk?`<g class="lkb" data-lk="${t}:${id}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="10" style="fill:#fff;stroke:${P.ink};stroke-width:1.4"/><text x="${x}" y="${y+4}" text-anchor="middle" style="font:11px sans-serif;pointer-events:none">${lk?'🔒':'🔓'}</text></g>`:'';
+ const badge=(t,id,x,y,on,lk)=>{x=+x;y=+y;const r=on?12:10,k=on?1.25:1,sh=lk?`M${x-2.6*k} ${y-1*k} v${-2.4*k} a${2.6*k} ${2.6*k} 0 0 1 ${5.2*k} 0 v${2.4*k}`:`M${x+2.6*k} ${y-1.5*k} v${-1.9*k} a${2.6*k} ${2.6*k} 0 0 0 ${-5.2*k} 0 v${1.2*k}`;return `<g class="lkb" data-lk="${t}:${id}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${r}" style="fill:${lk?'#f8d9a0':'#fff'};stroke:${P.ink};stroke-width:1.6"/><path d="${sh}" style="fill:none;stroke:${P.ink};stroke-width:1.6;pointer-events:none"/><rect x="${x-4*k}" y="${y-1*k}" width="${8*k}" height="${6*k}" rx="1" style="fill:${P.ink};pointer-events:none"/></g>`};
  const showN=pl.nm!=='off';let g='';
  pl.items.forEach(it=>{const E=ELEM[it.k]||ELEM.otro,on=sel&&sel.t==='e'&&sel.id==it.id,lk=!!it.lock,mc=Math.max(4,Math.floor(it.w/7.5)),fx=FIXK.includes(it.k),yb=it.h/2,x0=-it.w/2;
-  const door=(it.k==='bano'||it.k==='cocina')&&it.w>=60?`<rect x="${x0+10}" y="${yb-3.5}" width="26" height="7" style="fill:${P.bg};stroke:none"/><line x1="${x0+10}" y1="${yb}" x2="${x0+10}" y2="${yb-26}" style="stroke:${P.ink};stroke-width:1.6"/><path d="M${x0+10} ${yb-26} A 26 26 0 0 1 ${x0+36} ${yb}" style="fill:none;stroke:${P.ink};stroke-width:.8;stroke-dasharray:3 2"/>`:'';
-  g+=`<g class="pi" data-pi="e:${it.id}" transform="translate(${it.x} ${it.y})"><rect class="pr" x="${-it.w/2}" y="${-it.h/2}" width="${it.w}" height="${it.h}" rx="${fx?1:6}" style="fill:${roomFill(it)};stroke:${on?P.acc:P.ink};stroke-width:${fx?5:on?2.4:1.3}"${on?' stroke-dasharray="8 4"':''}/>${fixtures(it,P)}${door}`+
-   `<text y="${it.h/2-(fx?9:6)}" text-anchor="middle" style="fill:${P.ink};font:600 9.5px Inter,Arial,sans-serif;letter-spacing:.08em;stroke:${P.bg};stroke-width:2.4px;paint-order:stroke;pointer-events:none">${esc(cut((it.h<46?E.ic+' ':'')+it.label.toUpperCase(),mc))}</text>`+(it.h>=56&&!['bano','cocina','bar','sonido','musicos','novios','torta','entrada'].includes(it.k)?tx(E.ic,5,Math.min(26,it.h/2.8),400,P.ink):'')+
+  const door=(isBano(it.k)||it.k==='cocina')&&it.w>=60?`<rect x="${x0+10}" y="${yb-3.5}" width="26" height="7" style="fill:${P.bg};stroke:none"/><line x1="${x0+10}" y1="${yb}" x2="${x0+10}" y2="${yb-26}" style="stroke:${P.ink};stroke-width:1.6"/><path d="M${x0+10} ${yb-26} A 26 26 0 0 1 ${x0+36} ${yb}" style="fill:none;stroke:${P.ink};stroke-width:.8;stroke-dasharray:3 2"/>`:'';
+  g+=`<g class="pi" data-pi="e:${it.id}" transform="translate(${it.x} ${it.y})"><rect class="pr" x="${-it.w/2}" y="${-it.h/2}" width="${it.w}" height="${it.h}" rx="${fx?1:6}" style="fill:${roomFill(it)};stroke:${on?P.acc:P.ink};stroke-width:${fx?8:on?2.4:1.3}"${on?' stroke-dasharray="8 4"':''}/>${fixtures(it,P)}${door}`+
+   `<text y="${it.h/2-(fx?9:6)}" text-anchor="middle" style="fill:${P.ink};font:600 9.5px Inter,Arial,sans-serif;letter-spacing:.08em;stroke:${P.bg};stroke-width:2.4px;paint-order:stroke;pointer-events:none">${esc(cut((it.h<46?E.ic+' ':'')+it.label.toUpperCase(),mc))}</text>`+(it.h>=56&&!['bano','banof','cocina','bar','sonido','musicos','novios','torta','entrada'].includes(it.k)?tx(E.ic,5,Math.min(26,it.h/2.8),400,P.ink):'')+
    (on&&!lk?`<circle class="rh" data-rh="e:${it.id}" cx="${it.w/2}" cy="${it.h/2}" r="10" style="fill:${P.ink};stroke:${P.bg};stroke-width:2"/>`:'')+badge('e',it.id,it.w/2-2,-it.h/2+2,on,lk)+'</g>'});
  S.mesas.forEach(m=>{const p=pl.pos[m.id];if(!p)return;const o=ocup(m.n),d=tblDim(m),rot=(pl.rot&&pl.rot[m.id])||0,on=sel&&sel.t==='m'&&sel.id==m.id,lk=!!(pl.lk&&pl.lk[m.id]),thin=d.h<56,mc=Math.max(5,Math.floor(Math.min(d.w,d.h*3)/7.2)),sty=st('#fdfcf8',o>m.cap?P.bad:on?P.acc:'#cbbfa8',on?2.4:1.4)+(on?' stroke-dasharray="7 4"':'');
   const n=Math.max(m.cap,o);let pts=seatPts(m,n,9,undefined,d);const cs=clampP(seatGap(pts)*.62,6,14);pts=seatPts(m,n,cs/2+3,undefined,d);
   const nm=showN?seatNames(m):[],rp=pts.map(q=>rotP(q,rot)),far=Math.max(...pts.map(q=>Math.hypot(q[0],q[1])))+cs/2+22,hp=rotP(hpos(d),rot),rh=rotP([0,-far],rot),ext=Math.max(d.w,d.h)/2+cs+8;
   const cp=(d.f==='redonda'||d.f==='cuadrada')?[[0,0]]:(d.w>d.h*1.6?[[-d.w/4,0],[0,0],[d.w/4,0]]:[[0,0]]),cr=Math.max(3,Math.min(8,Math.min(d.w,d.h)/5));
-  const deco=cp.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${cr+2.5}" style="fill:#c5dbc7;stroke:none"/><circle cx="${x}" cy="${y}" r="${cr}" style="fill:#e8b3be;stroke:none"/>`).join('');
+  const deco=(thin&&d.f!=='redonda')?'':cp.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${cr+2.5}" style="fill:#c5dbc7;stroke:none"/><circle cx="${x}" cy="${y}" r="${cr}" style="fill:#e8b3be;stroke:none"/>`).join('');
   const body=d.f==='redonda'?`<circle class="pr" r="${d.w/2}" ${sty}/>`:d.f==='ovalada'?`<ellipse class="pr" rx="${d.w/2}" ry="${d.h/2}" ${sty}/>`:`<rect class="pr" x="${-d.w/2}" y="${-d.h/2}" width="${d.w}" height="${d.h}" rx="5" ${sty}/>`;
   const ch=pts.map((q,i)=>{const a=outAng(q,d)*180/Math.PI,bad=i>=m.cap,occ=i<o,f=bad?'#e8847a':occ?'#dca3b0':'#aebfd2',b=bad?'#bf5a50':occ?'#b9788a':'#7f93aa';return `<g transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)}) rotate(${a.toFixed(1)})"><rect x="${(-cs/2).toFixed(1)}" y="${(-cs/2).toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" rx="${(cs*.3).toFixed(1)}" style="fill:${f};stroke:${b};stroke-width:.8"/><rect x="${(cs*.18).toFixed(1)}" y="${(-cs*.42).toFixed(1)}" width="${(cs*.26).toFixed(1)}" height="${(cs*.84).toFixed(1)}" rx="1.5" style="fill:${b};stroke:none"/></g>`}).join('');
   const nt=rp.map((q,i)=>{if(!nm[i])return'';const L=Math.hypot(q[0],q[1])||1,ux=q[0]/L,uy=q[1]/L,a=ux>.35?'start':ux<-.35?'end':'middle',r0=cs/2+4;
@@ -476,7 +481,7 @@ function build3d(T,box){
  const cardAt=(t,x,y,z)=>{const sp=new T.Sprite(new T.SpriteMaterial({map:mkLabel(String(t).slice(0,13),44,256,84,'#ffffff'),transparent:true}));sp.scale.set(40,13,1);sp.position.set(x-PW/2,y,z-PH/2);sc.add(sp)};
  const floor=add(new T.PlaneGeometry(PW,PH),mat('#ece8e1'),PW/2,0,PH/2);floor.rotation.x=-Math.PI/2;
  const WH=120;bx(PW,WH,8,'#8c7571',PW/2,0,0);bx(PW,WH,8,'#e9e2da',PW/2,PH,0);bx(8,WH,PH,'#ded6cd',0,PH/2,0);bx(8,WH,PH,'#ded6cd',PW,PH/2,0);bx(PW,10,10,'#cfc6bb',PW/2,4,0);
- const HH={bano:72,cocina:72,bar:46,entrada:4,sonido:30,musicos:14,pista:2,novios:30,otro:34};
+ const HH={bano:72,banof:72,cocina:72,bar:46,entrada:4,sonido:30,musicos:14,pista:2,novios:30,otro:34};
  S.plano.items.forEach(it=>{const E=ELEM[it.k]||ELEM.otro,c=E.g==='s'?'#a99c8c':E.g==='m'?'#d9a7b2':'#d8c39a';
   if(it.k==='torta'){const r=Math.min(it.w,it.h)/2*.8;add(new T.CylinderGeometry(r,r,20,32),mat('#fff'),it.x,10,it.y);add(new T.CylinderGeometry(r*.6,r*.6,14,32),mat('#d9a7b2'),it.x,27,it.y);label(it.label,it.x,62,it.y,.8);return}
   const h=HH[it.k]||34;
