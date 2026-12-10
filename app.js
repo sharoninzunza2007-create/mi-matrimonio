@@ -375,7 +375,7 @@ const mtr=v=>(v/ppm()).toLocaleString('es-CL',{maximumFractionDigits:1});
 const PW=1000,PH=640;
 const ELEM={
  bano:{l:'Baño hombres',ic:'🚹',w:150,h:190,g:'s'},banof:{l:'Baño mujeres',ic:'🚺',w:150,h:190,g:'s'},cocina:{l:'Cocina',ic:'🍳',w:190,h:150,g:'s'},bar:{l:'Bar / bebidas',ic:'🍹',w:140,h:60,g:'s'},entrada:{l:'Entrada',ic:'🚪',w:130,h:44,g:'s'},
- sonido:{l:'Sonido / DJ',ic:'🎛️',w:120,h:80,g:'m'},musicos:{l:'Músicos / escenario',ic:'🎸',w:240,h:90,g:'m'},
+ escalera:{l:'Escalones',ic:'🪜',w:110,h:80,g:'s'},sonido:{l:'Sonido / DJ',ic:'🎛️',w:120,h:80,g:'m'},musicos:{l:'Músicos / escenario',ic:'🎸',w:240,h:90,g:'m'},
  pista:{l:'Pista de baile',ic:'💃',w:240,h:130,g:'d'},novios:{l:'Mesa de novios',ic:'💍',w:200,h:60,g:'d'},torta:{l:'Torta',ic:'🎂',w:60,h:60,g:'d'},otro:{l:'Otro',ic:'📍',w:100,h:70,g:'d'}};
 const PTPL=[['musicos',500,62],['sonido',770,62],['pista',500,205],['novios',170,70],['torta',170,150],['banof',755,125],['bano',915,125],['cocina',890,330],['bar',910,500],['entrada',500,612]];
 const clampP=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -426,13 +426,14 @@ function fixtures(it,P){const w=it.w,h=it.h,x0=-w/2,y0=-h/2,ln=`stroke:${P.ink};
   o+=`<rect x="${x0+w-34}" y="${y0+8}" width="22" height="10" rx="3" style="${wh}"/>`;if(h>=70)o+=`<rect x="${-w*.22}" y="${-h*.08}" width="${w*.44}" height="${h*.22}" rx="3" style="fill:#e7dab9;${ln}"/>`}
  else if(it.k==='bar'){const n=Math.max(2,Math.floor((w-20)/22));o+=`<rect x="${x0+6}" y="${y0+h-20}" width="${w-12}" height="13" rx="3" style="fill:#d9c3a0;${ln}"/>`;for(let i=0;i<n;i++)o+=`<circle cx="${x0+10+(w-20)*(i+.5)/n}" cy="${y0+h-30}" r="5" style="${wh}"/>`;if(h>=50)for(let i=0;i<n;i++)o+=`<rect x="${x0+9+(w-20)*(i+.5)/n-2}" y="${y0+6}" width="4" height="9" rx="1.5" style="fill:#9cc2a2;${ln}"/>`}
  else if(it.k==='entrada'){const L=Math.max(8,Math.min(w/2-8,h-6));[[x0+6,1],[-x0-6,-1]].forEach(([hx,sg])=>{o+=`<line x1="${hx}" y1="${y0}" x2="${hx}" y2="${y0+L}" style="stroke:${P.ink};stroke-width:2"/><path d="M${hx} ${y0+L} A ${L} ${L} 0 0 ${sg>0?0:1} ${hx+sg*L} ${y0}" style="fill:none;stroke:${P.ink};stroke-width:.8;stroke-dasharray:3 2"/>`})}
+ else if(it.k==='escalera'){const v=h>=w,L=v?h:w,n=Math.max(3,Math.floor((L-14)/13)),st=(L-14)/n;for(let i=1;i<n;i++){const t=-L/2+7+st*i;o+=v?`<line x1="${x0+3}" y1="${t}" x2="${x0+w-3}" y2="${t}" style="stroke:${P.ink};stroke-width:1.4"/>`:`<line x1="${t}" y1="${y0+3}" x2="${t}" y2="${y0+h-3}" style="stroke:${P.ink};stroke-width:1.4"/>`}o+=v?`<path d="M0 ${L/2-14} V${-L/2+16} M-6 ${-L/2+23} L0 ${-L/2+15} L6 ${-L/2+23}" style="fill:none;stroke:${P.ink};stroke-width:1.8"/>`:`<path d="M${-L/2+14} 0 H${L/2-16} M${L/2-23} -6 L${L/2-15} 0 L${L/2-23} 6" style="fill:none;stroke:${P.ink};stroke-width:1.8"/>`}
  else if(it.k==='sonido'){[-1,1].forEach(sg=>{const cx=sg*(w/2-16);o+=`<rect x="${cx-10}" y="${-h/2+8}" width="20" height="${h-26}" rx="3" style="fill:#d9d2e6;${ln}"/><circle cx="${cx}" cy="${-h/2+22}" r="5" style="${wh}"/><circle cx="${cx}" cy="${h/2-28}" r="3" style="${wh}"/>`});o+=`<rect x="${-w/2+34}" y="${-h/2+14}" width="${w-68}" height="14" rx="2" style="fill:#fff;${ln}"/>`}
  else if(it.k==='musicos'){const n=Math.max(2,Math.floor(w/52));for(let i=0;i<n;i++){const cx=x0+w*(i+.5)/n;o+=`<circle cx="${cx}" cy="${-4}" r="9" style="fill:#fff;${ln}"/><circle cx="${cx}" cy="${-4}" r="3.5" style="fill:#d9a0ad;${ln}"/>`}}
  else if(it.k==='novios'){const n=Math.max(2,Math.floor(w/28));o+=`<rect x="${x0+8}" y="${-h*.18}" width="${w-16}" height="${h*.36}" rx="4" style="fill:#fffdf9;${ln}"/>`;for(let i=0;i<n;i++)o+=`<rect x="${x0+8+(w-16)*(i+.5)/n-6}" y="${h*.18+3}" width="12" height="12" rx="3.5" style="fill:#d9a0ad;${ln}"/>`}
  else if(it.k==='torta'){const r=Math.min(w,h)/2-4;o+=`<circle r="${r}" style="${wh}"/><circle r="${r*.6}" style="fill:#f5c9d3;${ln}"/><circle r="${r*.25}" style="fill:#fff;${ln}"/>`}
  return o}
 const FIXK=['bano','banof','cocina','bar','entrada'];const isBano=k=>k==='bano'||k==='banof';
-function roomFill(it){if(isBano(it.k))return it.k==='banof'||/muj|dama|fem|ni[nñ]a|ella/i.test(it.label)?'#fbe0e7':'#e1ecfb';return({cocina:'#f7edd4',bar:'#f3e6d1',entrada:'#e8f1e4',sonido:'#ebe6f3',musicos:'#f1e7f1',pista:'url(#pq)',novios:'#fbeaee',torta:'none'})[it.k]||'#fffdf7'}
+function roomFill(it){if(isBano(it.k))return it.k==='banof'||/muj|dama|fem|ni[nñ]a|ella/i.test(it.label)?'#fbe0e7':'#e1ecfb';return({cocina:'#f7edd4',bar:'#f3e6d1',entrada:'#e8f1e4',sonido:'#ebe6f3',musicos:'#f1e7f1',pista:'url(#pq)',escalera:'#f3efe7',novios:'#fbeaee',torta:'none'})[it.k]||'#fffdf7'}
 function planoSvg(P,sel,full){
  const pl=S.plano,st=(f,s,w)=>`style="fill:${f};stroke:${s||'none'};stroke-width:${w||0}"`;
  const tx=(t,y,sz,wt,col,extra)=>`<text y="${y}" text-anchor="middle" style="fill:${col};font:${wt} ${sz}px Inter,Arial,sans-serif;${extra||''}">${esc(t)}</text>`;
@@ -442,7 +443,7 @@ function planoSvg(P,sel,full){
  pl.items.forEach(it=>{const E=ELEM[it.k]||ELEM.otro,on=sel&&sel.t==='e'&&sel.id==it.id,lk=!!it.lock,mc=Math.max(4,Math.floor(it.w/7.5)),fx=FIXK.includes(it.k),yb=it.h/2,x0=-it.w/2;
   const door=(isBano(it.k)||it.k==='cocina')&&it.w>=60?`<rect x="${x0+10}" y="${yb-3.5}" width="26" height="7" style="fill:${P.bg};stroke:none"/><line x1="${x0+10}" y1="${yb}" x2="${x0+10}" y2="${yb-26}" style="stroke:${P.ink};stroke-width:1.6"/><path d="M${x0+10} ${yb-26} A 26 26 0 0 1 ${x0+36} ${yb}" style="fill:none;stroke:${P.ink};stroke-width:.8;stroke-dasharray:3 2"/>`:'';
   g+=`<g class="pi" data-pi="e:${it.id}" transform="translate(${it.x} ${it.y})"><rect class="pr" x="${-it.w/2}" y="${-it.h/2}" width="${it.w}" height="${it.h}" rx="${fx?1:6}" style="fill:${roomFill(it)};stroke:${on?P.acc:P.ink};stroke-width:${fx?8:on?2.4:1.3}"${on?' stroke-dasharray="8 4"':''}/>${fixtures(it,P)}${door}`+
-   `<text y="${it.h/2-(fx?9:6)}" text-anchor="middle" style="fill:${P.ink};font:600 9.5px Inter,Arial,sans-serif;letter-spacing:.08em;stroke:${P.bg};stroke-width:2.4px;paint-order:stroke;pointer-events:none">${esc(cut((it.h<46?E.ic+' ':'')+it.label.toUpperCase(),mc))}</text>`+(it.h>=56&&!['bano','banof','cocina','bar','sonido','musicos','novios','torta','entrada'].includes(it.k)?tx(E.ic,5,Math.min(26,it.h/2.8),400,P.ink):'')+
+   `<text y="${it.h/2-(fx?9:6)}" text-anchor="middle" style="fill:${P.ink};font:600 9.5px Inter,Arial,sans-serif;letter-spacing:.08em;stroke:${P.bg};stroke-width:2.4px;paint-order:stroke;pointer-events:none">${esc(cut((it.h<46?E.ic+' ':'')+it.label.toUpperCase(),mc))}</text>`+(it.h>=56&&!['bano','banof','cocina','bar','sonido','musicos','novios','torta','entrada','escalera'].includes(it.k)?tx(E.ic,5,Math.min(26,it.h/2.8),400,P.ink):'')+
    (on&&!lk?`<circle class="rh" data-rh="e:${it.id}" cx="${it.w/2}" cy="${it.h/2}" r="10" style="fill:${P.ink};stroke:${P.bg};stroke-width:2"/>`:'')+badge('e',it.id,it.w/2-2,-it.h/2+2,on,lk)+'</g>'});
  S.mesas.forEach(m=>{const p=pl.pos[m.id];if(!p)return;const o=ocup(m.n),d=tblDim(m),rot=(pl.rot&&pl.rot[m.id])||0,on=sel&&sel.t==='m'&&sel.id==m.id,lk=!!(pl.lk&&pl.lk[m.id]),thin=d.h<56,mc=Math.max(5,Math.floor(Math.min(d.w,d.h*3)/7.2)),sty=st('#fdfcf8',o>m.cap?P.bad:on?P.acc:'#cbbfa8',on?2.4:1.4)+(on?' stroke-dasharray="7 4"':'');
   const n=Math.max(m.cap,o);let pts=seatPts(m,n,9,undefined,d);const cs=clampP(seatGap(pts)*.62,6,14);pts=seatPts(m,n,cs/2+3,undefined,d);
@@ -484,6 +485,7 @@ function build3d(T,box){
  const HH={bano:72,banof:72,cocina:72,bar:46,entrada:4,sonido:30,musicos:14,pista:2,novios:30,otro:34};
  S.plano.items.forEach(it=>{const E=ELEM[it.k]||ELEM.otro,c=E.g==='s'?'#a99c8c':E.g==='m'?'#d9a7b2':'#d8c39a';
   if(it.k==='torta'){const r=Math.min(it.w,it.h)/2*.8;add(new T.CylinderGeometry(r,r,20,32),mat('#fff'),it.x,10,it.y);add(new T.CylinderGeometry(r*.6,r*.6,14,32),mat('#d9a7b2'),it.x,27,it.y);label(it.label,it.x,62,it.y,.8);return}
+  if(it.k==='escalera'){const v=it.h>=it.w,L=v?it.h:it.w,n=Math.min(8,Math.max(3,Math.floor(L/14))),st=L/n;for(let i=0;i<n;i++){const off=-L/2+st*(i+.5);v?bx(it.w,5*(n-i),st,'#cfc8bb',it.x,it.y+off,0):bx(st,5*(i+1),it.h,'#cfc8bb',it.x+off,it.y,0)}label(it.label,it.x,50,it.y,.8);return}
   const h=HH[it.k]||34;
   if(it.k==='pista')bx(it.w,h,it.h,'#d8c39a',it.x,it.y,0,{transparent:true,opacity:.55});
   else if(it.k==='entrada')bx(it.w,h,it.h,'#9cc2a2',it.x,it.y,0);
