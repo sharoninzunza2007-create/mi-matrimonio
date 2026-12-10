@@ -11,8 +11,8 @@ const ST={si:'Confirmó',pen:'Pendiente',no:'No asiste'};
 const grupos=()=>[...new Set([...GROUPS,...S.inv.map(i=>i.g).filter(Boolean)])];
 const ini=n=>n.trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
 let S=load();
-function blank(){return{cfg:{nombres:'',fecha:'',lugar:'',presupuesto:0,msg:''},inv:[],gas:[],chk:CHECK0.map(([t,m],i)=>({id:i+1,t,done:false,m})),prov:[],mesas:[],crono:[],carta:{platos:{},extras:[]},plano:{items:[],pos:{}}}}
-function migrate(o){const b=blank();o=o||b;for(const k in b)if(o[k]===undefined)o[k]=b[k];o.inv.forEach(i=>{if(!i.menu)i.menu='Normal'});if(!o.carta.platos)o.carta.platos={};if(!o.carta.extras)o.carta.extras=[];if(!o.plano.items)o.plano.items=[];if(!o.plano.pos)o.plano.pos={};return o}
+function blank(){return{cfg:{nombres:'',fecha:'',lugar:'',presupuesto:0,msg:''},inv:[],gas:[],chk:CHECK0.map(([t,m],i)=>({id:i+1,t,done:false,m})),prov:[],mesas:[],crono:[],carta:{platos:{},extras:[]},plano:{items:[],pos:{},rad:{},mw:20}}}
+function migrate(o){const b=blank();o=o||b;for(const k in b)if(o[k]===undefined)o[k]=b[k];o.inv.forEach(i=>{if(!i.menu)i.menu='Normal'});if(!o.carta.platos)o.carta.platos={};if(!o.carta.extras)o.carta.extras=[];if(!o.plano.items)o.plano.items=[];if(!o.plano.pos)o.plano.pos={};if(!o.plano.rad)o.plano.rad={};if(!o.plano.mw)o.plano.mw=20;return o}
 function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}return blank()}
 let docRef=null,syncT=null,lastJson='';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
@@ -65,7 +65,7 @@ const tcase=s=>{s=clean(s);return(s&&(s===s.toUpperCase()||s===s.toLowerCase()))
 function toast(t,undo){let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';e.setAttribute('role','status');document.body.appendChild(e)}e.textContent=t;
  if(undo){const b=document.createElement('button');b.textContent='Deshacer';b.onclick=()=>{S=JSON.parse(undo);commit();toast('Cambio deshecho')};e.appendChild(b)}
  e.className='show';clearTimeout(toast.t);toast.t=setTimeout(()=>{e.className=''},undo?7000:4000)}
-const LIBS={xlsx:['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','XLSX'],pdf:['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf']};
+const LIBS={three:['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','THREE'],xlsx:['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','XLSX'],pdf:['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf']};
 const _lp={};
 function lib(k){const[u,g]=LIBS[k];if(window[g])return Promise.resolve(window[g]);return _lp[k]||(_lp[k]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=()=>res(window[g]);s.onerror=()=>{delete _lp[k];rej(new Error('no se pudo cargar la librería'))};document.head.appendChild(s)}))}
 let IMP=null,DL=null;
@@ -315,12 +315,16 @@ mesas(){
 plano(){
   if(placeTables(false))save();
   const sel=PSEL,it=sel&&sel.t==='e'?S.plano.items.find(x=>x.id==sel.id):null,mm=sel&&sel.t==='m'?S.mesas.find(x=>x.id==sel.id):null;
-  const panel=it?`<div class="row" style="margin:14px 0 0"><label>Nombre del elemento<input id="plL" value="${esc(it.label)}"></label><button class="btn ghost" id="plBig">Más grande</button><button class="btn ghost" id="plSm">Más pequeño</button><button class="btn ghost" id="plRot">Girar</button><button class="btn ghost" id="plDel">Quitar del plano</button></div>`
-   :mm?`<div style="margin-top:14px"><h3>${esc(mm.n)} <span class="mut" style="font-size:14px;font-family:Inter,sans-serif">· ${ocup(mm.n)} de ${mm.cap}${mm.t?' · '+TTL[TTK.indexOf(mm.t)]:''}</span></h3><div class="chips" style="margin:8px 0">${tableGuests(mm.n).map(([i,p])=>`<span class="chip sm">${esc(i.n)}${partTxt(i,p)?' · '+esc(partTxt(i,p)):(i.acomp>0?' +'+i.acomp:'')}</span>`).join('')||'<span class="mut">Mesa vacía</span>'}</div><button class="link" data-go="mesas">Cambiar invitados en Mesas</button></div>`
+  const dim=it?`<label>Ancho (m)<input id="plW" type="number" min="0.5" step="0.1" value="${(it.w/ppm()).toFixed(1)}"></label><label>Largo (m)<input id="plH" type="number" min="0.5" step="0.1" value="${(it.h/ppm()).toFixed(1)}"></label>`:'';
+  const panel=it?`<div class="row" style="margin:14px 0 0"><label>Nombre del elemento<input id="plL" value="${esc(it.label)}"></label>${dim}<button class="btn ghost" id="plBig">Más grande</button><button class="btn ghost" id="plSm">Más pequeño</button><button class="btn ghost" id="plRot">Girar</button><button class="btn ghost" id="plDel">Quitar del plano</button></div>`
+   :mm?`<div style="margin-top:14px"><h3>${esc(mm.n)} <span class="mut" style="font-size:14px;font-family:Inter,sans-serif">· ${ocup(mm.n)} de ${mm.cap}${mm.t?' · '+TTL[TTK.indexOf(mm.t)]:''}</span></h3><div class="row" style="margin:8px 0 0"><label>Diámetro (m)<input id="plD" type="number" min="0.5" step="0.1" value="${(tblR(mm)*2/ppm()).toFixed(1)}"></label><button class="btn ghost" id="plDr">Tamaño automático</button></div><div class="chips" style="margin:8px 0">${tableGuests(mm.n).map(([i,p])=>`<span class="chip sm">${esc(i.n)}${partTxt(i,p)?' · '+esc(partTxt(i,p)):(i.acomp>0?' +'+i.acomp:'')}</span>`).join('')||'<span class="mut">Mesa vacía</span>'}</div><button class="link" data-go="mesas">Cambiar invitados en Mesas</button></div>`
    :'<p class="mut" style="margin:12px 0 0;font-size:13px">Toca un elemento o una mesa para ver sus detalles y arrástralo para moverlo.</p>';
-  return `<div class="card"><h2>Plano del local</h2><p class="mut" style="margin:0 0 12px">Ubica las mesas, el baño, la cocina, el sonido y dónde tocan los músicos. Las mesas vienen de la pestaña Mesas.</p>
-   <div class="row"><select id="plK" aria-label="Elemento">${Object.entries(ELEM).map(([k,e])=>`<option value="${k}">${e.ic} ${e.l}</option>`).join('')}</select><button class="btn" id="plAdd">Agregar al plano</button><button class="btn ghost" id="plTpl">Plantilla inicial</button><button class="btn ghost" id="plDis">Ordenar mesas</button><button class="btn ghost" id="plImg">Descargar imagen</button></div>
-   <div class="plano">${planoSvg(palette(false),sel)}</div>${panel}
+  const seg=`<div class="chips" style="margin:0 0 12px"><button class="chip ${PMODE==='2d'?'on':''}" data-pm="2d">Plano 2D</button><button class="chip ${PMODE==='3d'?'on':''}" data-pm="3d">Vista 3D</button></div>`;
+  const meas=`<label class="inl" style="flex:0 1 auto">Ancho del local (m)<input id="plM" type="number" min="3" step="0.5" value="${S.plano.mw}" style="width:90px"></label>`;
+  const tb2=`<div class="row"><select id="plK" aria-label="Elemento">${Object.entries(ELEM).map(([k,e])=>`<option value="${k}">${e.ic} ${e.l}</option>`).join('')}</select><button class="btn" id="plAdd">Agregar al plano</button><button class="btn ghost" id="plTpl">Plantilla inicial</button><button class="btn ghost" id="plDis">Ordenar mesas</button><button class="btn ghost" id="plImg">Descargar imagen</button>${meas}</div>`;
+  const tb3=`<div class="row"><button class="btn ghost" data-pv="persp">En perspectiva</button><button class="btn ghost" data-pv="top">Desde arriba</button><button class="btn ghost" id="plImg">Descargar imagen</button>${meas}</div>`;
+  return `<div class="card"><h2>Plano del local</h2><p class="mut" style="margin:0 0 12px">Ubica las mesas, el baño, la cocina, el sonido y dónde tocan los músicos. Las mesas vienen de la pestaña Mesas.</p>${seg}
+   ${PMODE==='3d'?`${tb3}<div class="plano p3" id="plano3d"></div><p class="mut" style="margin:10px 0 0;font-size:13px">Arrastra para girar y usa la rueda del mouse (o dos dedos) para acercar. Para mover o cambiar el tamaño de las cosas, vuelve al plano 2D.</p>`:`${tb2}<div class="plano">${planoSvg(palette(false),sel)}</div>${panel}`}
    ${S.mesas.length?'':'<div class="alert" style="margin-top:12px">Aún no tienes mesas. Créalas en la pestaña Mesas y aparecerán aquí.</div>'}</div>`},
 presupuesto(){
   const p=+S.cfg.presupuesto||0,t=tot(),by=CATS.map(c=>[c,S.gas.filter(g=>g.c===c).reduce((a,g)=>a+(+g.monto||0),0)]).filter(x=>x[1]>0),mx=Math.max(1,...by.map(x=>x[1]));
@@ -360,7 +364,9 @@ function whatsapp(i){
  $('#wC').onclick=async()=>{try{await navigator.clipboard.writeText($('#wT').value);toast('Mensaje copiado')}catch(e){$('#wT').select()}}}
 
 /* ===== plano del local ===== */
-let PSEL=null;
+let PSEL=null,PMODE='2d',P3=null;
+const ppm=()=>PW/(+S.plano.mw||20);
+const mtr=v=>(v/ppm()).toLocaleString('es-CL',{maximumFractionDigits:1});
 const PW=1000,PH=640;
 const ELEM={
  bano:{l:'Baño',ic:'🚻',w:120,h:90,g:'s'},cocina:{l:'Cocina',ic:'🍳',w:150,h:110,g:'s'},bar:{l:'Bar / bebidas',ic:'🍹',w:140,h:60,g:'s'},entrada:{l:'Entrada',ic:'🚪',w:130,h:44,g:'s'},
@@ -368,7 +374,7 @@ const ELEM={
  pista:{l:'Pista de baile',ic:'💃',w:240,h:130,g:'d'},novios:{l:'Mesa de novios',ic:'💍',w:200,h:60,g:'d'},torta:{l:'Torta',ic:'🎂',w:60,h:60,g:'d'},otro:{l:'Otro',ic:'📍',w:100,h:70,g:'d'}};
 const PTPL=[['musicos',500,62],['sonido',770,62],['pista',500,205],['novios',170,70],['torta',170,150],['bano',930,90],['cocina',925,225],['bar',930,330],['entrada',500,612]];
 const clampP=(v,a,b)=>Math.max(a,Math.min(b,v));
-const tblR=m=>Math.max(28,Math.min(48,16+m.cap*2.2));
+const tblR=m=>S.plano.rad&&S.plano.rad[m.id]?S.plano.rad[m.id]:Math.max(28,Math.min(48,16+m.cap*2.2));
 function slotPos(k){const cols=7;return{x:70+(k%cols)*120,y:385+Math.floor(k/cols)*115}}
 function placeTables(reset){
  const pos=S.plano.pos;if(reset)S.plano.pos={};let changed=false;
@@ -387,12 +393,57 @@ function planoSvg(P,sel,full){
  const cut=(t,n)=>String(t).length>n?String(t).slice(0,n-1)+'…':String(t);
  let g='';
  pl.items.forEach(it=>{const E=ELEM[it.k]||ELEM.otro,col=E.g==='s'?P.mut:E.g==='m'?P.acc:P.gold,on=sel&&sel.t==='e'&&sel.id==it.id,mc=Math.max(4,Math.floor(it.w/7.5));
-  g+=`<g class="pi" data-pi="e:${it.id}" transform="translate(${it.x} ${it.y})"><rect x="${-it.w/2}" y="${-it.h/2}" width="${it.w}" height="${it.h}" rx="12" ${st(E.g==='d'&&it.k==='pista'?P.tint:P.card,on?P.ink:col,on?3:1.5)}${on?' stroke-dasharray="6 4"':''}/>`+
-   (it.h>=56?tx(E.ic,-it.h/8+4,Math.min(28,it.h/2.8),400,P.ink)+tx(cut(it.label,mc),it.h/2-12,13,600,P.ink):tx(cut(E.ic+' '+it.label,mc),5,13,600,P.ink))+'</g>'});
+  g+=`<g class="pi" data-pi="e:${it.id}" transform="translate(${it.x} ${it.y})"><rect class="pr" x="${-it.w/2}" y="${-it.h/2}" width="${it.w}" height="${it.h}" rx="12" ${st(E.g==='d'&&it.k==='pista'?P.tint:P.card,on?P.ink:col,on?3:1.5)}${on?' stroke-dasharray="6 4"':''}/>`+
+   (it.h>=56?tx(E.ic,-it.h/8+4,Math.min(28,it.h/2.8),400,P.ink)+tx(cut(it.label,mc),it.h/2-12,13,600,P.ink):tx(cut(E.ic+' '+it.label,mc),5,13,600,P.ink))+(on?`<circle class="rh" data-rh="e:${it.id}" cx="${it.w/2}" cy="${it.h/2}" r="10" style="fill:${P.ink};stroke:${P.bg};stroke-width:2"/>`:'')+'</g>'});
  S.mesas.forEach(m=>{const p=pl.pos[m.id];if(!p)return;const o=ocup(m.n),r=tblR(m),on=sel&&sel.t==='m'&&sel.id==m.id,col=o>m.cap?P.bad:o===m.cap?P.ok:P.acc,mc=Math.max(5,Math.floor(r/4.2)+3);
-  g+=`<g class="pi" data-pi="m:${m.id}" transform="translate(${p.x} ${p.y})"><circle r="${r}" ${st(P.card,on?P.ink:col,on?4:3)}${on?' stroke-dasharray="7 4"':''}/>${tx(cut(m.n,mc),-3,13,600,P.ink)}${tx(o+'/'+m.cap,13,11,400,P.mut)}${m.t?tx(['','Adultos','Jóvenes','Niños'][TTK.indexOf(m.t)],26,9,400,P.gold):''}</g>`});
+  g+=`<g class="pi" data-pi="m:${m.id}" transform="translate(${p.x} ${p.y})"><circle class="pr" r="${r}" ${st(P.card,on?P.ink:col,on?4:3)}${on?' stroke-dasharray="7 4"':''}/>${tx(cut(m.n,mc),-3,13,600,P.ink)}${tx(o+'/'+m.cap,13,11,400,P.mut)}${m.t?tx(['','Adultos','Jóvenes','Niños'][TTK.indexOf(m.t)],Math.min(26,r-8),9,400,P.gold):''}${on?`<circle class="rh" data-rh="m:${m.id}" cx="${(r*.7071).toFixed(1)}" cy="${(r*.7071).toFixed(1)}" r="10" style="fill:${P.ink};stroke:${P.bg};stroke-width:2"/>`:''}</g>`});
  return `<svg id="planoSvg" viewBox="0 0 ${PW} ${PH}" ${full?`xmlns="http://www.w3.org/2000/svg" width="${PW*2}" height="${PH*2}"`:''} role="img" aria-label="Plano del local con ${S.mesas.length} mesas y ${pl.items.length} elementos"><defs><pattern id="plg" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" style="fill:${P.line}"/></pattern></defs><rect width="${PW}" height="${PH}" style="fill:${P.bg}"/><rect width="${PW}" height="${PH}" style="fill:url(#plg)"/><rect x="5" y="5" width="${PW-10}" height="${PH-10}" rx="16" style="fill:none;stroke:${P.mut};stroke-width:2"/>${g}</svg>`}
+
+
+function build3d(T,box){
+ const P=palette(true),col=c=>new T.Color(c);
+ const canvas=document.createElement('canvas');box.append(canvas);
+ const R=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ const sc=new T.Scene();sc.background=col(P.bg);
+ sc.add(new T.AmbientLight(0xffffff,.75));const dl=new T.DirectionalLight(0xffffff,.7);dl.position.set(300,700,400);sc.add(dl);
+ const mat=(c,o)=>new T.MeshStandardMaterial(Object.assign({color:col(c),roughness:.85,metalness:.05},o||{}));
+ const add=(geo,m,x,y,z)=>{const me=new T.Mesh(geo,m);me.position.set(x-PW/2,y,z-PH/2);sc.add(me);return me};
+ const bx=(w,h,d,c,x,z,y0,o)=>add(new T.BoxGeometry(w,h,d),mat(c,o),x,(y0||0)+h/2,z);
+ const label=(t,sub,x,y,z,k)=>{const c=document.createElement('canvas');c.width=320;c.height=120;const g=c.getContext('2d');g.textAlign='center';g.fillStyle=P.ink;g.font='600 46px Arial,sans-serif';g.shadowColor=P.bg;g.shadowBlur=8;g.fillText(String(t).slice(0,16),160,sub?52:70);if(sub){g.font='400 34px Arial,sans-serif';g.fillStyle=P.mut;g.fillText(sub,160,100)}
+  const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthTest:false}));sp.scale.set(150*k,56*k,1);sp.position.set(x-PW/2,y,z-PH/2);sc.add(sp)};
+ add(new T.PlaneGeometry(PW,PH),mat(P.card),PW/2,0,PH/2).rotation.x=-Math.PI/2;
+ [[PW,6,PW/2,0],[PW,6,PW/2,PH],[6,PH,0,PH/2],[6,PH,PW,PH/2]].forEach(([w,d,x,z])=>bx(w,44,d,P.line,x,z,0));
+ const HH={bano:72,cocina:72,bar:46,entrada:4,sonido:30,musicos:14,pista:2,novios:30,otro:34};
+ S.plano.items.forEach(it=>{const E=ELEM[it.k]||ELEM.otro,c=E.g==='s'?P.mut:E.g==='m'?P.acc:P.gold;
+  if(it.k==='torta'){const r=Math.min(it.w,it.h)/2*.8;add(new T.CylinderGeometry(r,r,20,32),mat(P.acc),it.x,10,it.y);add(new T.CylinderGeometry(r*.6,r*.6,14,32),mat(P.gold),it.x,27,it.y);label(it.label,'',it.x,62,it.y,.8);return}
+  const h=HH[it.k]||34;
+  if(it.k==='pista')bx(it.w,h,it.h,P.gold,it.x,it.y,0,{transparent:true,opacity:.4});
+  else if(it.k==='entrada')bx(it.w,h,it.h,P.ok,it.x,it.y,0);
+  else bx(it.w,h,it.h,c,it.x,it.y,0);
+  if(it.k==='musicos'){bx(it.w*.2,26,it.h*.35,P.ink,it.x-it.w*.28,it.y,14);bx(it.w*.2,26,it.h*.35,P.ink,it.x+it.w*.28,it.y,14)}
+  if(it.k==='sonido'){bx(it.w*.28,38,it.h*.5,P.ink,it.x-it.w*.34,it.y,30);bx(it.w*.28,38,it.h*.5,P.ink,it.x+it.w*.34,it.y,30)}
+  label(it.label,'',it.x,h+30,it.y,.8)});
+ S.mesas.forEach(m=>{const p=S.plano.pos[m.id];if(!p)return;const r=tblR(m),o=ocup(m.n),cl=o>m.cap?P.bad:o===m.cap?P.ok:P.acc,n=Math.min(60,Math.max(m.cap,o)),cs=Math.min(15,2*Math.PI*(r+12)/n*.8);
+  add(new T.CylinderGeometry(r,r,26,40),mat(cl),p.x,13,p.y);add(new T.CylinderGeometry(r+1.5,r+1.5,2,40),mat(P.ink,{transparent:true,opacity:.85}),p.x,27,p.y);
+  for(let i=0;i<n;i++){const a=2*Math.PI*i/n,c=i>=m.cap?P.bad:i<o?P.acc:P.mut;const ch=add(new T.BoxGeometry(cs,16,cs),mat(c),p.x+(r+11)*Math.cos(a),8,p.y+(r+11)*Math.sin(a));ch.rotation.y=-a}
+  label(m.n,o+'/'+m.cap,p.x,r>40?72:60,p.y,.9)});
+ const cam=new T.PerspectiveCamera(42,1.5,10,6000),V=window.CAM3||(window.CAM3={th:.35,ph:.95,rad:1250});
+ let want=false;const draw=()=>{want=false;cam.position.set(V.rad*Math.sin(V.ph)*Math.sin(V.th),V.rad*Math.cos(V.ph),V.rad*Math.sin(V.ph)*Math.cos(V.th));cam.lookAt(0,0,0);R.render(sc,cam)};
+ const ask=()=>{if(!want){want=true;requestAnimationFrame(draw)}};
+ const size=()=>{const w=box.clientWidth||600,h=box.clientHeight||400;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();ask()};
+ const ro=new ResizeObserver(size);ro.observe(box);size();
+ const pts=new Map();let d0=0;
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){const[a,b]=[...pts.values()];d0=Math.hypot(a[0]-b[0],a[1]-b[1])}};
+ canvas.onpointermove=e=>{const q=pts.get(e.pointerId);if(!q)return;
+  if(pts.size===1){V.th-=(e.clientX-q[0])*.006;V.ph=clampP(V.ph-(e.clientY-q[1])*.005,.08,1.45)}
+  pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d0)V.rad=clampP(V.rad*d0/d,350,2400);d0=d}ask()};
+ canvas.onpointerup=canvas.onpointercancel=e=>{pts.delete(e.pointerId)};
+ canvas.onwheel=e=>{e.preventDefault();V.rad=clampP(V.rad*(1+Math.sign(e.deltaY)*.1),350,2400);ask()};
+ return{draw,view:k=>{if(k==='top'){V.th=0;V.ph=.08;V.rad=1350}else{V.th=.35;V.ph=.95;V.rad=1250}ask()},png:()=>{draw();return new Promise(r=>canvas.toBlob(r,'image/png'))},
+  dispose:()=>{ro.disconnect();R.dispose();canvas.remove()}}}
 async function planoImg(){
+ if(PMODE==='3d'&&P3){const b=await P3.png();await saveFile('plano-3d.png',b);return}
  const svg=planoSvg(palette(true),null,true),img=new Image();
  await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(new Error('no se pudo generar la imagen'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
  const c=document.createElement('canvas');c.width=PW*2;c.height=PH*2;c.getContext('2d').drawImage(img,0,0);
@@ -477,14 +528,28 @@ function bind(){
   document.querySelectorAll('[data-xe]').forEach(b=>b.onclick=()=>{const d=S.carta.extras.find(x=>x.id==b.dataset.xe);if(d)form('Editar',[['k','Tipo',d.k,KINDS],['t','Descripción',d.t]],v=>{if(!v.t)return false;d.k=v.k;d.t=v.t})});
   document.querySelectorAll('[data-sm]').forEach(e=>e.onchange=()=>{const[id,c]=e.dataset.sm.split(':'),i=S.inv.find(x=>x.id==id);setSeat(i,c,e.value);commit();const m=S.mesas.find(x=>x.n===e.value);if(m&&ocup(m.n)>m.cap)toast('La mesa '+m.n+' quedó sobrepasada')});
   const sv=$('#planoSvg');
+  const toSvg=ev=>{const p=sv.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;return p.matrixTransform(sv.getScreenCTM().inverse())};
   if(sv){
-   const toSvg=ev=>{const p=sv.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;return p.matrixTransform(sv.getScreenCTM().inverse())};
    sv.querySelectorAll('[data-pi]').forEach(g=>g.onpointerdown=ev=>{ev.preventDefault();const[t,id]=g.dataset.pi.split(':'),o=t==='m'?S.plano.pos[id]:S.plano.items.find(x=>x.id==id);if(!o)return;
     PSEL={t,id};const s0=toSvg(ev),ox=o.x,oy=o.y;let moved=false;try{g.setPointerCapture(ev.pointerId)}catch(e){}
     g.onpointermove=e=>{const p=toSvg(e);if(Math.abs(p.x-s0.x)+Math.abs(p.y-s0.y)>4)moved=true;if(!moved)return;o.x=Math.round(clampP(ox+p.x-s0.x,20,PW-20));o.y=Math.round(clampP(oy+p.y-s0.y,20,PH-20));g.setAttribute('transform','translate('+o.x+' '+o.y+')')};
     const end=()=>{g.onpointermove=null;g.onpointerup=null;g.onpointercancel=null;if(moved)save();render()};g.onpointerup=end;g.onpointercancel=end});
   }
   const pit=()=>S.plano.items.find(x=>x.id==(PSEL&&PSEL.id));
+  if(P3){P3.dispose();P3=null}
+  document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{PMODE=b.dataset.pm;render()});
+  document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>P3&&P3.view(b.dataset.pv));
+  const c3=$('#plano3d');if(c3)lib('three').then(T=>{if(document.body.contains(c3)&&!c3.firstChild)P3=build3d(T,c3)}).catch(()=>{c3.innerHTML='<div class="empty">No se pudo cargar la vista 3D. Revisa tu conexión a internet.</div>'});
+  const pM=$('#plM');if(pM)pM.onchange=()=>{S.plano.mw=clampP(+pM.value||20,3,200);commit()};
+  const pW=$('#plW');if(pW)pW.onchange=()=>{const i=pit();if(i){i.w=clampP(Math.round((+pW.value||1)*ppm()),36,900);commit()}};
+  const pH=$('#plH');if(pH)pH.onchange=()=>{const i=pit();if(i){i.h=clampP(Math.round((+pH.value||1)*ppm()),30,600);commit()}};
+  const pD=$('#plD');if(pD)pD.onchange=()=>{S.plano.rad[PSEL.id]=clampP(Math.round((+pD.value||1)*ppm()/2),20,110);commit()};
+  on('#plDr',()=>{delete S.plano.rad[PSEL.id];commit()});
+  if(sv)sv.querySelectorAll('[data-rh]').forEach(h=>h.onpointerdown=ev=>{ev.preventDefault();ev.stopPropagation();const[t,id]=h.dataset.rh.split(':'),it=t==='e'?S.plano.items.find(x=>x.id==id):null,o=t==='m'?S.plano.pos[id]:it,g=h.parentNode,pr=g.querySelector('.pr');let moved=false;try{h.setPointerCapture(ev.pointerId)}catch(e){}
+   h.onpointermove=e=>{const p=toSvg(e);moved=true;
+    if(t==='e'){const w=clampP(Math.round(2*Math.abs(p.x-o.x)),36,900),hh=clampP(Math.round(2*Math.abs(p.y-o.y)),30,600);it.w=w;it.h=hh;pr.setAttribute('x',-w/2);pr.setAttribute('y',-hh/2);pr.setAttribute('width',w);pr.setAttribute('height',hh);h.setAttribute('cx',w/2);h.setAttribute('cy',hh/2)}
+    else{const r=clampP(Math.round(Math.hypot(p.x-o.x,p.y-o.y)),20,110);S.plano.rad[id]=r;pr.setAttribute('r',r);h.setAttribute('cx',r*.7071);h.setAttribute('cy',r*.7071)}};
+   const end=()=>{h.onpointermove=null;h.onpointerup=null;h.onpointercancel=null;if(moved)save();render()};h.onpointerup=end;h.onpointercancel=end});
   on('#plAdd',()=>{const k=$('#plK').value,E=ELEM[k],n=uid();S.plano.items.push({id:n,k,label:E.l,x:500,y:330,w:E.w,h:E.h});PSEL={t:'e',id:n};commit()});
   on('#plTpl',()=>{const u=JSON.stringify(S);let n=0;PTPL.forEach(([k,x,y])=>{if(S.plano.items.some(i=>i.k===k))return;const E=ELEM[k];S.plano.items.push({id:uid(),k,label:E.l,x,y,w:E.w,h:E.h});n++});if(!n){toast('El plano ya tiene todos los elementos básicos');return}commit();toast(n+' elementos agregados',u)});
   on('#plDis',()=>{const u=JSON.stringify(S);placeTables(true);commit();toast('Mesas ordenadas',u)});

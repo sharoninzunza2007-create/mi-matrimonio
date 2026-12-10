@@ -147,3 +147,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset
 .plano svg{display:block;width:100%;height:auto;touch-action:none}
 .pi{cursor:grab}.pi:active{cursor:grabbing}
 .pi text{pointer-events:none;user-select:none}
+.plano.p3{aspect-ratio:1000/640;position:relative}
+.plano.p3 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.rh{cursor:nwse-resize}
