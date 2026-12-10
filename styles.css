@@ -143,3 +143,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset
 .list .tag{margin-right:6px}
 .seats{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 280px;min-width:0}
 .seats label{flex:1 1 150px}
+.plano{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.plano svg{display:block;width:100%;height:auto;touch-action:none}
+.pi{cursor:grab}.pi:active{cursor:grabbing}
+.pi text{pointer-events:none;user-select:none}
