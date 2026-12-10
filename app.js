@@ -178,7 +178,7 @@ function editGuest(id){const i=S.inv.find(x=>x.id==id);if(!i)return;const E=ages
 /* ---- exportación ---- */
 function DATASETS(){
  const inv=S.inv.map(i=>{const e=ages(i);return[i.n,+i.acomp||0,party(i),e.a,e.j,e.t,e.n,i.g,ST[i.rsvp||'pen'],seatText(i),i.tel||'']});
- const mesas=S.mesas.map(m=>{const o=ocup(m.n);return[m.n,m.cap,o,m.cap-o,tableGuests(m.n).map(([i,p])=>i.n+(partTxt(i,p)?' ('+partTxt(i,p)+')':(i.acomp>0?' +'+i.acomp:''))).join(', ')]});
+ const mesas=S.mesas.map(m=>{const o=ocup(m.n);return[m.n,shpLabel(m.f),m.cap,o,m.cap-o,tableGuests(m.n).map(([i,p])=>i.n+(partTxt(i,p)?' ('+partTxt(i,p)+')':(i.acomp>0?' +'+i.acomp:''))).join(', ')]});
  const menus=[...MENUS.map(m=>[m,menuN(m,['si']),menuN(m,['pen']),menuN(m,['si','pen']),(S.carta.platos[m]||[]).map(x=>x.t).join(' · ')]),...S.carta.extras.map(x=>[x.k,'','','',x.t])];
  const pres=S.gas.map(g=>[g.d,g.c,+g.monto||0,+g.pagado||0,(+g.monto||0)-(+g.pagado||0)]);
  if(pres.length)pres.push(['TOTAL','',tot(),pag(),tot()-pag()]);
@@ -186,7 +186,7 @@ function DATASETS(){
  const chk=[...S.chk].sort((a,b)=>b.m-a.m).map(c=>[c.t,fmt(chkDate(c))||c.m+' meses antes',c.done?'Lista':'Pendiente']);
  const crono=cronoSort().map(r=>[r.h,r.t,r.r||'']);
  return{invitados:{name:'Invitados',head:['Nombre','Acompañantes','Total personas','Adultos','Jóvenes','Adolescentes','Niños','Familia / grupo','Confirmación','Mesa','Teléfono'],rows:inv,w:[3,1.4,1.2,1,1,1.3,1,2.4,2,1.4,2]},
-  mesas:{name:'Mesas',head:['Mesa','Capacidad','Ocupadas','Libres','Invitados'],rows:mesas,w:[1.6,1.1,1.1,1,6]},
+  mesas:{name:'Mesas',head:['Mesa','Forma','Capacidad','Ocupadas','Libres','Invitados'],rows:mesas,w:[1.6,1.4,1.1,1.1,1,6]},
   menus:{name:'Menús',head:['Menú','Confirmados','Pendientes','Total (sin los que no asisten)','Qué se sirve'],rows:menus,w:[2.2,1.2,1.2,1.8,4]},
   presupuesto:{name:'Presupuesto',head:['Concepto','Categoría','Monto','Pagado','Por pagar'],rows:pres,w:[3,2.2,1.6,1.6,1.6]},
   proveedores:{name:'Proveedores',head:['Nombre','Rubro','Contacto','Costo','Estado'],rows:prov,w:[3,2.4,3,1.6,1.6]},
@@ -296,19 +296,19 @@ mesas(){
   const cap=S.mesas.reduce((a,m)=>a+m.cap,0),sent=S.mesas.reduce((a,m)=>a+ocup(m.n),0);
   const sinN=S.inv.filter(i=>i.rsvp!=='no').reduce((a,i)=>a+unseated(i),0);
   const llenas=S.mesas.filter(m=>ocup(m.n)===m.cap),pasadas=S.mesas.filter(m=>ocup(m.n)>m.cap);
-  const svg=m=>{const o=ocup(m.n),n=Math.max(m.cap,o),r=Math.max(3,Math.min(9,Math.PI*62/n*.75));let s='';
-    for(let i=0;i<n;i++){const a=-Math.PI/2+2*Math.PI*i/n,x=80+62*Math.cos(a),y=80+62*Math.sin(a);
-      const f=i>=m.cap?'var(--bad)':i<o?'var(--acc)':'none';s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" style="fill:${f};stroke:${i<o?'none':'var(--mut)'}" stroke-width="1.2"/>`}
-    const nm=m.n.length>12?m.n.slice(0,11)+'…':m.n;
-    return `<svg viewBox="0 0 160 160" role="img" aria-label="${esc(m.n)}: ${o} de ${m.cap}"><circle cx="80" cy="80" r="40" style="fill:var(--field);stroke:var(--line)" stroke-width="2"/>${s}<text x="80" y="76" text-anchor="middle" style="fill:var(--ink);font:600 14px Inter,sans-serif">${esc(nm)}</text><text x="80" y="94" text-anchor="middle" style="fill:var(--mut);font:12px Inter,sans-serif">${o}/${m.cap}</text></svg>`};
+  const svg=m=>{const o=ocup(m.n),n=Math.max(m.cap,o),d=tblDim(m,40),pts=seatPts(m,n,12,40),gap=seatGap(pts),rs=Math.max(2.5,Math.min(9,gap*.36)),ext=Math.max(...pts.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))+rs,k=Math.min(1.7,70/ext);let seats='';
+    pts.forEach((p,i)=>{const f=i>=m.cap?'var(--bad)':i<o?'var(--acc)':'none';seats+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${rs.toFixed(1)}" style="fill:${f};stroke:${i<o?'none':'var(--mut)'}" stroke-width="1.2"/>`});
+    const body=d.f==='redonda'?`<circle r="40"`:d.f==='ovalada'?`<ellipse rx="${d.w/2}" ry="${d.h/2}"`:`<rect x="${-d.w/2}" y="${-d.h/2}" width="${d.w}" height="${d.h}" rx="6"`;
+    const nm=m.n.length>(d.h<50?10:12)?m.n.slice(0,(d.h<50?9:11))+'…':m.n,thin=d.h<50;
+    return `<svg viewBox="0 0 160 160" role="img" aria-label="${esc(m.n)}: ${o} de ${m.cap}"><g transform="translate(80 80) scale(${k.toFixed(3)})">${body} style="fill:var(--field);stroke:var(--line)" stroke-width="${(2/k).toFixed(2)}"/>${seats}</g>${thin?`<text x="80" y="84" text-anchor="middle" style="fill:var(--ink);font:600 12px Inter,sans-serif">${esc(nm)} · ${o}/${m.cap}</text>`:`<text x="80" y="76" text-anchor="middle" style="fill:var(--ink);font:600 14px Inter,sans-serif">${esc(nm)}</text><text x="80" y="94" text-anchor="middle" style="fill:var(--mut);font:12px Inter,sans-serif">${o}/${m.cap}</text>`}</svg>`};
   const gs=grupos().filter(g=>S.inv.some(i=>i.g===g&&i.rsvp!=='no'));
   const famRow=S.mesas.length&&gs.length?`<div class="row"><select id="fG">${gs.map(g=>`<option value="${esc(g)}">${esc(g)} · ${S.inv.filter(i=>i.g===g&&i.rsvp!=='no').reduce((a,i)=>a+party(i),0)} pers.</option>`).join('')}</select><select id="fM">${S.mesas.map(m=>{const l=m.cap-ocup(m.n);return `<option value="${esc(m.n)}">${esc(m.n)} · ${l>=0?l+' libres':'sobran '+(-l)}</option>`}).join('')}</select><select id="fC"><option value="">Todos</option>${CATM.map(([c,l])=>`<option value="${c}">Solo ${l.toLowerCase()}</option>`).join('')}</select><button class="btn" id="fAdd">Asignar a la mesa</button></div>`:'';
   const opts=sel=>`<option value="">Sin mesa</option>`+S.mesas.map(m=>{const l=m.cap-ocup(m.n);return `<option value="${esc(m.n)}" ${sel===m.n?'selected':''}>${esc(m.n)}${m.t?' · '+TTL[TTK.indexOf(m.t)]:''} · ${l>0?l+' libres':l===0?'llena':'sobran '+(-l)}</option>`}).join('');
   return `<div class="card"><h2>Mesas</h2><div class="kpis"><div class="kpi"><b>${S.mesas.length}</b><span>Mesas</span></div><div class="kpi"><b>${cap}</b><span>Capacidad total</span></div><div class="kpi si"><b>${sent}</b><span>Personas sentadas</span></div><div class="kpi ${cap-sent<0?'no':''}"><b>${cap-sent}</b><span>Asientos libres</span></div><div class="kpi ${sinN?'pen':''}"><b>${sinN}</b><span>Sin mesa</span></div></div>
-   <div class="row"><input id="mN" placeholder="Nombre de la mesa (ej: Mesa 1, Familia)"><input id="mC" type="number" min="1" value="10" placeholder="Capacidad" style="max-width:130px"><select id="mT" style="max-width:210px" aria-label="Para quién es la mesa">${TTL.map((l,k)=>`<option value="${TTK[k]}">${k?'Mesa de '+l.toLowerCase():'Mesa para cualquiera'}</option>`).join('')}</select><button class="btn" id="mAdd">Agregar mesa</button>${S.mesas.length&&sinN?'<button class="btn ghost" id="mAuto">Acomodar automáticamente</button>':''}</div>${famRow}</div>
+   <div class="row"><input id="mN" placeholder="Nombre de la mesa (ej: Mesa 1, Familia)"><input id="mC" type="number" min="1" value="10" placeholder="Capacidad" style="max-width:130px"><select id="mF" style="max-width:170px" aria-label="Forma de la mesa">${SHP.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select><select id="mT" style="max-width:210px" aria-label="Para quién es la mesa">${TTL.map((l,k)=>`<option value="${TTK[k]}">${k?'Mesa de '+l.toLowerCase():'Mesa para cualquiera'}</option>`).join('')}</select><button class="btn" id="mAdd">Agregar mesa</button>${S.mesas.length&&sinN?'<button class="btn ghost" id="mAuto">Acomodar automáticamente</button>':''}</div>${famRow}</div>
   ${pasadas.map(m=>`<div class="alert bad">⚠️ <b>${esc(m.n)}</b> está sobrepasada: ${ocup(m.n)-m.cap} persona(s) de más. Mueve invitados a otra mesa.</div>`).join('')}
   ${llenas.length?`<div class="alert">🔔 Mesas completas: <b>${llenas.map(m=>esc(m.n)).join(', ')}</b></div>`:''}
-  <div class="tables">${S.mesas.map(m=>{const o=ocup(m.n),l=m.cap-o,inv=tableGuests(m.n);return `<div class="card ${o>m.cap?'over':o===m.cap?'full':''}">${svg(m)}${m.t?`<div class="mut" style="text-align:center;font-size:12px;margin:-2px 0 6px">${TTL[TTK.indexOf(m.t)]}</div>`:''}
+  <div class="tables">${S.mesas.map(m=>{const o=ocup(m.n),l=m.cap-o,inv=tableGuests(m.n);return `<div class="card ${o>m.cap?'over':o===m.cap?'full':''}">${svg(m)}${[m.f&&m.f!=='redonda'?shpLabel(m.f):'',m.t?TTL[TTK.indexOf(m.t)]:''].filter(Boolean).join(' · ')?`<div class="mut" style="text-align:center;font-size:12px;margin:-2px 0 6px">${[m.f&&m.f!=='redonda'?shpLabel(m.f):'',m.t?TTL[TTK.indexOf(m.t)]:''].filter(Boolean).join(' · ')}</div>`:''}
     <div class="row" style="justify-content:center;margin:0 0 8px"><span class="tag ${l<0?'no':l===0?'si':'pen'}">${l<0?'Sobrepasada +'+(-l):l===0?'Mesa completa':l+' lugares libres'}</span><button class="x" data-em="${m.id}" aria-label="Editar mesa">✎</button><button class="x" data-dm="${m.id}" aria-label="Eliminar mesa">×</button></div>
     <div class="chips" style="justify-content:center;margin:0">${inv.map(([i,p])=>`<span class="chip sm">${esc(i.n)}${partTxt(i,p)?' · '+esc(partTxt(i,p)):(i.acomp>0?' +'+i.acomp:'')}</span>`).join('')||'<span class="mut">Vacía</span>'}</div></div>`}).join('')||'<div class="empty">Crea tu primera mesa para empezar</div>'}</div>
   <div class="card" style="margin-top:14px"><h3>Distribución de invitados</h3><div class="glist">${S.inv.filter(i=>i.rsvp!=='no').map(i=>`<div class="g ${i.rsvp||'pen'}"><div class="av">${esc(ini(i.n))}</div><div class="grow"><b>${esc(i.n)}</b>${i.acomp>0?` <span class="mut">+${i.acomp}</span>`:''}<small>${esc(i.g)}</small></div><div class="seats">${CATM.filter(([c])=>catN(i,c)>0).map(([c])=>`<label>${cnt(c,catN(i,c))}<select data-sm="${i.id}:${c}">${opts(seatOf(i,c))}</select></label>`).join('')}</div></div>`).join('')||'<div class="empty">No hay invitados</div>'}</div></div>`},
@@ -317,7 +317,7 @@ plano(){
   const sel=PSEL,it=sel&&sel.t==='e'?S.plano.items.find(x=>x.id==sel.id):null,mm=sel&&sel.t==='m'?S.mesas.find(x=>x.id==sel.id):null;
   const dim=it?`<label>Ancho (m)<input id="plW" type="number" min="0.5" step="0.1" value="${(it.w/ppm()).toFixed(1)}"></label><label>Largo (m)<input id="plH" type="number" min="0.5" step="0.1" value="${(it.h/ppm()).toFixed(1)}"></label>`:'';
   const panel=it?`<div class="row" style="margin:14px 0 0"><label>Nombre del elemento<input id="plL" value="${esc(it.label)}"></label>${dim}<button class="btn ghost" id="plBig">Más grande</button><button class="btn ghost" id="plSm">Más pequeño</button><button class="btn ghost" id="plRot">Girar</button><button class="btn ghost" id="plDel">Quitar del plano</button></div>`
-   :mm?`<div style="margin-top:14px"><h3>${esc(mm.n)} <span class="mut" style="font-size:14px;font-family:Inter,sans-serif">· ${ocup(mm.n)} de ${mm.cap}${mm.t?' · '+TTL[TTK.indexOf(mm.t)]:''}</span></h3><div class="row" style="margin:8px 0 0"><label>Diámetro (m)<input id="plD" type="number" min="0.5" step="0.1" value="${(tblR(mm)*2/ppm()).toFixed(1)}"></label><button class="btn ghost" id="plDr">Tamaño automático</button></div><div class="chips" style="margin:8px 0">${tableGuests(mm.n).map(([i,p])=>`<span class="chip sm">${esc(i.n)}${partTxt(i,p)?' · '+esc(partTxt(i,p)):(i.acomp>0?' +'+i.acomp:'')}</span>`).join('')||'<span class="mut">Mesa vacía</span>'}</div><button class="link" data-go="mesas">Cambiar invitados en Mesas</button></div>`
+   :mm?`<div style="margin-top:14px"><h3>${esc(mm.n)} <span class="mut" style="font-size:14px;font-family:Inter,sans-serif">· ${ocup(mm.n)} de ${mm.cap}${mm.t?' · '+TTL[TTK.indexOf(mm.t)]:''}</span></h3><div class="row" style="margin:8px 0 0"><label>Forma<select id="plF">${SHP.map(([k,l])=>`<option value="${k}" ${(mm.f||'redonda')===k?'selected':''}>${l}</option>`).join('')}</select></label><label>${(mm.f||'redonda')==='redonda'?'Diámetro':'Largo'} (m)<input id="plD" type="number" min="0.5" step="0.1" value="${(tblDim(mm).w/ppm()).toFixed(1)}"></label><button class="btn ghost" id="plDr">Tamaño automático</button></div><div class="chips" style="margin:8px 0">${tableGuests(mm.n).map(([i,p])=>`<span class="chip sm">${esc(i.n)}${partTxt(i,p)?' · '+esc(partTxt(i,p)):(i.acomp>0?' +'+i.acomp:'')}</span>`).join('')||'<span class="mut">Mesa vacía</span>'}</div><button class="link" data-go="mesas">Cambiar invitados en Mesas</button></div>`
    :'<p class="mut" style="margin:12px 0 0;font-size:13px">Toca un elemento o una mesa para ver sus detalles y arrástralo para moverlo.</p>';
   const seg=`<div class="chips" style="margin:0 0 12px"><button class="chip ${PMODE==='2d'?'on':''}" data-pm="2d">Plano 2D</button><button class="chip ${PMODE==='3d'?'on':''}" data-pm="3d">Vista 3D</button></div>`;
   const meas=`<label class="inl" style="flex:0 1 auto">Ancho del local (m)<input id="plM" type="number" min="3" step="0.5" value="${S.plano.mw}" style="width:90px"></label>`;
@@ -375,13 +375,26 @@ const ELEM={
 const PTPL=[['musicos',500,62],['sonido',770,62],['pista',500,205],['novios',170,70],['torta',170,150],['bano',930,90],['cocina',925,225],['bar',930,330],['entrada',500,612]];
 const clampP=(v,a,b)=>Math.max(a,Math.min(b,v));
 const tblR=m=>S.plano.rad&&S.plano.rad[m.id]?S.plano.rad[m.id]:Math.max(28,Math.min(48,16+m.cap*2.2));
+const SHP=[['redonda','Redonda'],['cuadrada','Cuadrada'],['rectangular','Rectangular'],['ovalada','Ovalada'],['imperial','Imperial (larga)']];
+const shpLabel=f=>(SHP.find(x=>x[0]===f)||SHP[0])[1];
+function tblDim(m,r){r=r||tblR(m);const f=m.f||'redonda';return f==='cuadrada'?{f,w:r*1.77,h:r*1.77}:f==='rectangular'?{f,w:r*2.4,h:r*1.4}:f==='ovalada'?{f,w:r*2.7,h:r*1.6}:f==='imperial'?{f,w:r*3.6,h:r*.95}:{f,w:r*2,h:r*2}}
+const hpos=d=>d.f==='redonda'||d.f==='ovalada'?[d.w/2*.7071,d.h/2*.7071]:[d.w/2,d.h/2];
+function seatPts(m,n,off,r){const d=tblDim(m,r),hw=d.w/2,hh=d.h/2,out=[];
+ if(d.f==='redonda'||d.f==='ovalada'){for(let i=0;i<n;i++){const a=-Math.PI/2+2*Math.PI*i/n;out.push([(hw+off)*Math.cos(a),(hh+off)*Math.sin(a)])}}
+ else if(d.f==='imperial'){const n1=Math.ceil(n/2),n2=n-n1;for(let i=0;i<n1;i++)out.push([-hw+(i+.5)*d.w/n1,-hh-off]);for(let i=0;i<n2;i++)out.push([-hw+(i+.5)*d.w/n2,hh+off])}
+ else{const W=d.w+2*off,H=d.h+2*off,P=2*(W+H);for(let i=0;i<n;i++){let t=(i+.5)*P/n;let x,y;
+  if(t<W){x=-W/2+t;y=-H/2}else if((t-=W)<H){x=W/2;y=-H/2+t}else if((t-=H)<W){x=W/2-t;y=H/2}else{t-=W;x=-W/2;y=H/2-t}out.push([x,y])}}
+ return out}
+const seatGap=pts=>pts.length>1?Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]):20;
 function slotPos(k){const cols=7;return{x:70+(k%cols)*120,y:385+Math.floor(k/cols)*115}}
 function placeTables(reset){
- const pos=S.plano.pos;if(reset)S.plano.pos={};let changed=false;
- S.mesas.forEach(m=>{if(S.plano.pos[m.id])return;let k=0,p;
-  const used=()=>S.mesas.some(o=>S.plano.pos[o.id]&&Math.hypot(S.plano.pos[o.id].x-p.x,S.plano.pos[o.id].y-p.y)<60);
-  for(;k<60;k++){p=slotPos(k);if(!used())break}
-  S.plano.pos[m.id]={x:clampP(p.x,30,PW-30),y:clampP(p.y,30,PH-30)};changed=true});
+ if(reset)S.plano.pos={};let changed=false;
+ const box=m=>{const d=tblDim(m);return[d.w,d.h]};
+ S.mesas.forEach(m=>{if(S.plano.pos[m.id])return;const[w,h]=box(m);let best=null;
+  const free=(x,y)=>!S.mesas.some(o=>{const q=S.plano.pos[o.id];if(!q||o===m)return false;const[w2,h2]=box(o);return Math.abs(q.x-x)<(w+w2)/2+26&&Math.abs(q.y-y)<(h+h2)/2+26});
+  for(let y=340+h/2;y<=PH-30-h/2&&!best;y+=20)for(let x=50+w/2;x<=830-w/2;x+=20)if(free(x,y)){best={x,y};break}
+  if(!best)best={x:clampP(80+S.mesas.indexOf(m)*40,30,PW-30),y:clampP(560,30,PH-30)};
+  S.plano.pos[m.id]={x:Math.round(best.x),y:Math.round(best.y)};changed=true});
  return changed}
 function palette(resolved){
  if(!resolved)return{bg:'var(--field)',line:'var(--line)',ink:'var(--ink)',mut:'var(--mut)',acc:'var(--acc)',gold:'var(--gold)',ok:'var(--ok)',bad:'var(--bad)',card:'var(--card)',tint:'var(--glow)'};
@@ -395,8 +408,9 @@ function planoSvg(P,sel,full){
  pl.items.forEach(it=>{const E=ELEM[it.k]||ELEM.otro,col=E.g==='s'?P.mut:E.g==='m'?P.acc:P.gold,on=sel&&sel.t==='e'&&sel.id==it.id,mc=Math.max(4,Math.floor(it.w/7.5));
   g+=`<g class="pi" data-pi="e:${it.id}" transform="translate(${it.x} ${it.y})"><rect class="pr" x="${-it.w/2}" y="${-it.h/2}" width="${it.w}" height="${it.h}" rx="12" ${st(E.g==='d'&&it.k==='pista'?P.tint:P.card,on?P.ink:col,on?3:1.5)}${on?' stroke-dasharray="6 4"':''}/>`+
    (it.h>=56?tx(E.ic,-it.h/8+4,Math.min(28,it.h/2.8),400,P.ink)+tx(cut(it.label,mc),it.h/2-12,13,600,P.ink):tx(cut(E.ic+' '+it.label,mc),5,13,600,P.ink))+(on?`<circle class="rh" data-rh="e:${it.id}" cx="${it.w/2}" cy="${it.h/2}" r="10" style="fill:${P.ink};stroke:${P.bg};stroke-width:2"/>`:'')+'</g>'});
- S.mesas.forEach(m=>{const p=pl.pos[m.id];if(!p)return;const o=ocup(m.n),r=tblR(m),on=sel&&sel.t==='m'&&sel.id==m.id,col=o>m.cap?P.bad:o===m.cap?P.ok:P.acc,mc=Math.max(5,Math.floor(r/4.2)+3);
-  g+=`<g class="pi" data-pi="m:${m.id}" transform="translate(${p.x} ${p.y})"><circle class="pr" r="${r}" ${st(P.card,on?P.ink:col,on?4:3)}${on?' stroke-dasharray="7 4"':''}/>${tx(cut(m.n,mc),-3,13,600,P.ink)}${tx(o+'/'+m.cap,13,11,400,P.mut)}${m.t?tx(['','Adultos','Jóvenes','Niños'][TTK.indexOf(m.t)],Math.min(26,r-8),9,400,P.gold):''}${on?`<circle class="rh" data-rh="m:${m.id}" cx="${(r*.7071).toFixed(1)}" cy="${(r*.7071).toFixed(1)}" r="10" style="fill:${P.ink};stroke:${P.bg};stroke-width:2"/>`:''}</g>`});
+ S.mesas.forEach(m=>{const p=pl.pos[m.id];if(!p)return;const o=ocup(m.n),r=tblR(m),d=tblDim(m,r),on=sel&&sel.t==='m'&&sel.id==m.id,col=o>m.cap?P.bad:o===m.cap?P.ok:P.acc,thin=d.h<56,mc=Math.max(5,Math.floor(Math.min(d.w,d.h*3)/7.2)),hp=hpos(d),sty=st(P.card,on?P.ink:col,on?4:3)+(on?' stroke-dasharray="7 4"':'');
+  const body=d.f==='redonda'?`<circle class="pr" r="${r}" ${sty}/>`:d.f==='ovalada'?`<ellipse class="pr" rx="${d.w/2}" ry="${d.h/2}" ${sty}/>`:`<rect class="pr" x="${-d.w/2}" y="${-d.h/2}" width="${d.w}" height="${d.h}" rx="10" ${sty}/>`;
+  g+=`<g class="pi" data-pi="m:${m.id}" transform="translate(${p.x} ${p.y})">${body}${thin?tx(cut(m.n,mc)+'  '+o+'/'+m.cap,5,12,600,P.ink):tx(cut(m.n,mc),-3,13,600,P.ink)+tx(o+'/'+m.cap,13,11,400,P.mut)+(m.t?tx(['','Adultos','Jóvenes','Niños'][TTK.indexOf(m.t)],Math.min(26,d.h/2-8),9,400,P.gold):'')}${on?`<circle class="rh" data-rh="m:${m.id}" cx="${hp[0].toFixed(1)}" cy="${hp[1].toFixed(1)}" r="10" style="fill:${P.ink};stroke:${P.bg};stroke-width:2"/>`:''}</g>`});
  return `<svg id="planoSvg" viewBox="0 0 ${PW} ${PH}" ${full?`xmlns="http://www.w3.org/2000/svg" width="${PW*2}" height="${PH*2}"`:''} role="img" aria-label="Plano del local con ${S.mesas.length} mesas y ${pl.items.length} elementos"><defs><pattern id="plg" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" style="fill:${P.line}"/></pattern></defs><rect width="${PW}" height="${PH}" style="fill:${P.bg}"/><rect width="${PW}" height="${PH}" style="fill:url(#plg)"/><rect x="5" y="5" width="${PW-10}" height="${PH-10}" rx="16" style="fill:none;stroke:${P.mut};stroke-width:2"/>${g}</svg>`}
 
 
@@ -423,10 +437,11 @@ function build3d(T,box){
   if(it.k==='musicos'){bx(it.w*.2,26,it.h*.35,P.ink,it.x-it.w*.28,it.y,14);bx(it.w*.2,26,it.h*.35,P.ink,it.x+it.w*.28,it.y,14)}
   if(it.k==='sonido'){bx(it.w*.28,38,it.h*.5,P.ink,it.x-it.w*.34,it.y,30);bx(it.w*.28,38,it.h*.5,P.ink,it.x+it.w*.34,it.y,30)}
   label(it.label,'',it.x,h+30,it.y,.8)});
- S.mesas.forEach(m=>{const p=S.plano.pos[m.id];if(!p)return;const r=tblR(m),o=ocup(m.n),cl=o>m.cap?P.bad:o===m.cap?P.ok:P.acc,n=Math.min(60,Math.max(m.cap,o)),cs=Math.min(15,2*Math.PI*(r+12)/n*.8);
-  add(new T.CylinderGeometry(r,r,26,40),mat(cl),p.x,13,p.y);add(new T.CylinderGeometry(r+1.5,r+1.5,2,40),mat(P.ink,{transparent:true,opacity:.85}),p.x,27,p.y);
-  for(let i=0;i<n;i++){const a=2*Math.PI*i/n,c=i>=m.cap?P.bad:i<o?P.acc:P.mut;const ch=add(new T.BoxGeometry(cs,16,cs),mat(c),p.x+(r+11)*Math.cos(a),8,p.y+(r+11)*Math.sin(a));ch.rotation.y=-a}
-  label(m.n,o+'/'+m.cap,p.x,r>40?72:60,p.y,.9)});
+ S.mesas.forEach(m=>{const p=S.plano.pos[m.id];if(!p)return;const r=tblR(m),d=tblDim(m,r),o=ocup(m.n),cl=o>m.cap?P.bad:o===m.cap?P.ok:P.acc,n=Math.min(60,Math.max(m.cap,o)),pts=seatPts(m,n,11,r),cs=Math.min(15,seatGap(pts)*.8);
+  if(d.f==='redonda'||d.f==='ovalada'){const a1=add(new T.CylinderGeometry(1,1,26,40),mat(cl),p.x,13,p.y);a1.scale.set(d.w/2,1,d.h/2);const a2=add(new T.CylinderGeometry(1,1,2,40),mat(P.ink,{transparent:true,opacity:.85}),p.x,27,p.y);a2.scale.set(d.w/2+1.5,1,d.h/2+1.5)}
+  else{add(new T.BoxGeometry(d.w,26,d.h),mat(cl),p.x,13,p.y);add(new T.BoxGeometry(d.w+3,2,d.h+3),mat(P.ink,{transparent:true,opacity:.85}),p.x,27,p.y)}
+  pts.forEach((q,i)=>{const c=i>=m.cap?P.bad:i<o?P.acc:P.mut;const ch=add(new T.BoxGeometry(cs,16,cs),mat(c),p.x+q[0],8,p.y+q[1]);ch.rotation.y=-Math.atan2(q[1],q[0])});
+  label(m.n,o+'/'+m.cap,p.x,Math.max(d.w,d.h)>80?72:60,p.y,.9)});
  const cam=new T.PerspectiveCamera(42,1.5,10,6000),V=window.CAM3||(window.CAM3={th:.35,ph:.95,rad:1250});
  let want=false;const draw=()=>{want=false;cam.position.set(V.rad*Math.sin(V.ph)*Math.sin(V.th),V.rad*Math.cos(V.ph),V.rad*Math.sin(V.ph)*Math.cos(V.th));cam.lookAt(0,0,0);R.render(sc,cam)};
  const ask=()=>{if(!want){want=true;requestAnimationFrame(draw)}};
@@ -440,7 +455,7 @@ function build3d(T,box){
   if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d0)V.rad=clampP(V.rad*d0/d,350,2400);d0=d}ask()};
  canvas.onpointerup=canvas.onpointercancel=e=>{pts.delete(e.pointerId)};
  canvas.onwheel=e=>{e.preventDefault();V.rad=clampP(V.rad*(1+Math.sign(e.deltaY)*.1),350,2400);ask()};
- return{draw,view:k=>{if(k==='top'){V.th=0;V.ph=.08;V.rad=1350}else{V.th=.35;V.ph=.95;V.rad=1250}ask()},png:()=>{draw();return new Promise(r=>canvas.toBlob(r,'image/png'))},
+ return{draw,view:k=>{if(k==='top'){V.th=0;V.ph=.08;V.rad=1050}else{V.th=.35;V.ph=.95;V.rad=1250}ask()},png:()=>{draw();return new Promise(r=>canvas.toBlob(r,'image/png'))},
   dispose:()=>{ro.disconnect();R.dispose();canvas.remove()}}}
 async function planoImg(){
  if(PMODE==='3d'&&P3){const b=await P3.png();await saveFile('plano-3d.png',b);return}
@@ -489,7 +504,7 @@ function bind(){
   on('#bCopy',async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);$('#bCopy').textContent='¡Copiado!'}catch(e){const a=$('#bTxt');a.style.display='block';a.value=t;a.select()}});
   on('#bImp',()=>{const a=$('#bTxt');if(a.style.display==='none'){a.style.display='block';a.value='';return}try{const o=JSON.parse(a.value);if(o.cfg&&o.inv){const u=JSON.stringify(S);S=migrate(o);commit();toast('Respaldo restaurado',u)}else{a.value='';a.placeholder='Respaldo inválido'}}catch(e){a.value='';a.placeholder='Respaldo inválido'}});
   on('#iAdd',()=>{const n=$('#iN').value.trim();if(!n)return;S.inv.push({id:uid(),n,acomp:+$('#iA').value||0,g:clean($('#iG').value)||'Sin grupo',menu:'',mesa:'',rsvp:'pen'});commit()});
-  on('#mAdd',()=>{const n=$('#mN').value.trim();if(!n||S.mesas.some(m=>m.n===n))return;S.mesas.push({id:uid(),n,cap:+$('#mC').value||10,t:$('#mT').value});commit()});
+  on('#mAdd',()=>{const n=$('#mN').value.trim();if(!n||S.mesas.some(m=>m.n===n))return;S.mesas.push({id:uid(),n,cap:+$('#mC').value||10,t:$('#mT').value,f:$('#mF').value});commit()});
   on('#gAdd',()=>{const d=$('#gD').value.trim();if(!d)return;S.gas.push({id:uid(),d,c:$('#gC').value,monto:+$('#gM').value||0,pagado:+$('#gP').value||0,vence:$('#gV').value});commit()});
   on('#kAdd',()=>{const t=$('#kT').value.trim();if(!t)return;S.chk.push({id:uid(),t,done:false,m:+$('#kM').value||1});commit()});
   on('#pAdd',()=>{const n=$('#pN').value.trim();if(!n)return;S.prov.push({id:uid(),n,r:$('#pR').value.trim(),c:$('#pC').value.trim(),k:+$('#pK').value||0,est:$('#pE').value});commit()});
@@ -511,7 +526,7 @@ function bind(){
   document.querySelectorAll('[data-ck]').forEach(c=>c.onchange=()=>{S.chk.find(i=>i.id==c.dataset.ck).done=c.checked;commit()});
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{TAB=b.dataset.go;render();scrollTo(0,0)});
   const ed=(a,f)=>document.querySelectorAll(`[${a}]`).forEach(b=>b.onclick=()=>f(b.getAttribute(a)));
-  ed('data-em',id=>{const m=S.mesas.find(x=>x.id==id);form('Editar mesa',[['n','Nombre',m.n],['cap','Capacidad',m.cap,'number'],['t','Para',TTL[TTK.indexOf(m.t||'')],TTL]],v=>{if(!v.n||S.mesas.some(x=>x!==m&&x.n===v.n)){toast('Usa un nombre que no esté repetido');return false}S.inv.forEach(i=>{if(i.mesa===m.n)i.mesa=v.n;if(i.mx)for(const c in i.mx)if(i.mx[c]===m.n)i.mx[c]=v.n});m.n=v.n;m.t=TTK[TTL.indexOf(v.t)]||'';m.cap=Math.max(1,+v.cap||1)})});
+  ed('data-em',id=>{const m=S.mesas.find(x=>x.id==id);form('Editar mesa',[['n','Nombre',m.n],['cap','Capacidad',m.cap,'number'],['t','Para',TTL[TTK.indexOf(m.t||'')],TTL],['f','Forma',shpLabel(m.f),SHP.map(x=>x[1])]],v=>{if(!v.n||S.mesas.some(x=>x!==m&&x.n===v.n)){toast('Usa un nombre que no esté repetido');return false}S.inv.forEach(i=>{if(i.mesa===m.n)i.mesa=v.n;if(i.mx)for(const c in i.mx)if(i.mx[c]===m.n)i.mx[c]=v.n});m.n=v.n;m.t=TTK[TTL.indexOf(v.t)]||'';m.f=(SHP.find(x=>x[1]===v.f)||SHP[0])[0];m.cap=Math.max(1,+v.cap||1)})});
   ed('data-edg',id=>{const g=S.gas.find(x=>x.id==id);form('Editar gasto',[['d','Concepto',g.d],['c','Categoría',g.c,CATS],['monto','Monto',g.monto,'number'],['pagado','Pagado',g.pagado,'number'],['vence','Vence',g.vence||'','date']],v=>{if(!v.d)return false;Object.assign(g,v,{monto:+v.monto||0,pagado:+v.pagado||0})})});
   ed('data-ek',id=>{const c=S.chk.find(x=>x.id==id);form('Editar tarea',[['t','Tarea',c.t],['m','Meses antes de la boda',c.m,'number']],v=>{if(!v.t)return false;c.t=v.t;c.m=Math.max(0,+v.m||0)})});
   ed('data-ep',id=>{const p=S.prov.find(x=>x.id==id);form('Editar proveedor',[['n','Nombre',p.n],['r','Rubro',p.r],['c','Contacto',p.c],['k','Costo (CLP)',p.k,'number']],v=>{if(!v.n)return false;Object.assign(p,v,{k:+v.k||0})})});
@@ -543,12 +558,13 @@ function bind(){
   const pM=$('#plM');if(pM)pM.onchange=()=>{S.plano.mw=clampP(+pM.value||20,3,200);commit()};
   const pW=$('#plW');if(pW)pW.onchange=()=>{const i=pit();if(i){i.w=clampP(Math.round((+pW.value||1)*ppm()),36,900);commit()}};
   const pH=$('#plH');if(pH)pH.onchange=()=>{const i=pit();if(i){i.h=clampP(Math.round((+pH.value||1)*ppm()),30,600);commit()}};
-  const pD=$('#plD');if(pD)pD.onchange=()=>{S.plano.rad[PSEL.id]=clampP(Math.round((+pD.value||1)*ppm()/2),20,110);commit()};
+  const pD=$('#plD');if(pD)pD.onchange=()=>{const m=S.mesas.find(x=>x.id==PSEL.id);S.plano.rad[PSEL.id]=clampP(Math.round((+pD.value||1)*ppm()/tblDim(m,1).w),20,110);commit()};
+  const pF=$('#plF');if(pF)pF.onchange=()=>{const m=S.mesas.find(x=>x.id==PSEL.id);m.f=pF.value;commit()};
   on('#plDr',()=>{delete S.plano.rad[PSEL.id];commit()});
   if(sv)sv.querySelectorAll('[data-rh]').forEach(h=>h.onpointerdown=ev=>{ev.preventDefault();ev.stopPropagation();const[t,id]=h.dataset.rh.split(':'),it=t==='e'?S.plano.items.find(x=>x.id==id):null,o=t==='m'?S.plano.pos[id]:it,g=h.parentNode,pr=g.querySelector('.pr');let moved=false;try{h.setPointerCapture(ev.pointerId)}catch(e){}
    h.onpointermove=e=>{const p=toSvg(e);moved=true;
     if(t==='e'){const w=clampP(Math.round(2*Math.abs(p.x-o.x)),36,900),hh=clampP(Math.round(2*Math.abs(p.y-o.y)),30,600);it.w=w;it.h=hh;pr.setAttribute('x',-w/2);pr.setAttribute('y',-hh/2);pr.setAttribute('width',w);pr.setAttribute('height',hh);h.setAttribute('cx',w/2);h.setAttribute('cy',hh/2)}
-    else{const r=clampP(Math.round(Math.hypot(p.x-o.x,p.y-o.y)),20,110);S.plano.rad[id]=r;pr.setAttribute('r',r);h.setAttribute('cx',r*.7071);h.setAttribute('cy',r*.7071)}};
+    else{const mm=S.mesas.find(x=>x.id==id),c=Math.hypot(...hpos(tblDim(mm,1))),r=clampP(Math.round(Math.hypot(p.x-o.x,p.y-o.y)/c),20,110),d=tblDim(mm,r),hp=hpos(d);S.plano.rad[id]=r;if(d.f==='redonda')pr.setAttribute('r',r);else if(d.f==='ovalada'){pr.setAttribute('rx',d.w/2);pr.setAttribute('ry',d.h/2)}else{pr.setAttribute('x',-d.w/2);pr.setAttribute('y',-d.h/2);pr.setAttribute('width',d.w);pr.setAttribute('height',d.h)}h.setAttribute('cx',hp[0]);h.setAttribute('cy',hp[1])}};
    const end=()=>{h.onpointermove=null;h.onpointerup=null;h.onpointercancel=null;if(moved)save();render()};h.onpointerup=end;h.onpointercancel=end});
   on('#plAdd',()=>{const k=$('#plK').value,E=ELEM[k],n=uid();S.plano.items.push({id:n,k,label:E.l,x:500,y:330,w:E.w,h:E.h});PSEL={t:'e',id:n};commit()});
   on('#plTpl',()=>{const u=JSON.stringify(S);let n=0;PTPL.forEach(([k,x,y])=>{if(S.plano.items.some(i=>i.k===k))return;const E=ELEM[k];S.plano.items.push({id:uid(),k,label:E.l,x,y,w:E.w,h:E.h});n++});if(!n){toast('El plano ya tiene todos los elementos básicos');return}commit();toast(n+' elementos agregados',u)});
